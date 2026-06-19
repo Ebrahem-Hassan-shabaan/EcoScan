@@ -70,18 +70,7 @@ We are prioritizing core P1 features. To ensure a flawless demo presentation, th
 - [ ] **Slide Deck:** Problem → Solution → Live Demo → Monetization (5 streams) → SDG slide → Roadmap.
 - [ ] **Backup Video:** Record a 60-second screen capture of the full happy path in case live demo / wifi fails.
 ---
- 
-## 👥 Team Roles
- 
-| Role | Responsibilities | Tools |
-|---|---|---|
-| AI Engineer | Vision API integration, Carbon RAG pipeline, Eco Twin prompts | Python, LangChain, OpenAI API |
-| Backend Dev | Database, streak logic, squad API, charity webhook | FastAPI / Node.js, SQLite |
-| Frontend Dev | React Native app, camera UI, farm view, leaderboard | React Native, Expo, Tailwind |
-| Data Researcher | Build carbon DB (200 items), source partnerships | Excel, OpenFoodFacts API |
-| Product / Pitch | Slides, demo script, judge Q&A prep, Carbon Passport design | Figma, Canva, PowerPoint |
- 
----
+
  
 ## ✅ Progress Tracking Notes
  
