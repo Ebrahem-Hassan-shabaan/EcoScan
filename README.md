@@ -1,6 +1,13 @@
 # 🌍 EcoScan MVP - Hackathon Execution Plan
  
 This repository contains the MVP for EcoScan, an AI-powered Carbon Footprint Scanner built with React Native and Node.js/FastAPI.
+
+APPly The Repository Layout
+
+## Repository Layout
+
+- [Frontend starter](frontend/README.md) - mobile app workspace and dependency baseline
+- [Backend starter](backend/README.md) - API workspace and dependency baseline
  
 **Status legend:** `[ ]` Not started · `[~]` In progress · `[x]` Done
  

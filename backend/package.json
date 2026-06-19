@@ -1,0 +1,16 @@
+{
+  "name": "ecoscan-backend",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "cors": "latest",
+    "dotenv": "latest",
+    "express": "latest",
+    "morgan": "latest",
+    "sqlite3": "latest",
+    "zod": "latest"
+  },
+  "devDependencies": {
+    "nodemon": "latest"
+  }
+}
