@@ -2,6 +2,11 @@
   "name": "ecoscan-backend",
   "private": true,
   "version": "1.0.0",
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "nodemon src/index.js",
+    "seed": "node src/seed.js"
+  },
   "dependencies": {
     "@aws-sdk/client-textract": "latest",
     "cors": "latest",
@@ -13,11 +18,5 @@
   },
   "devDependencies": {
     "nodemon": "latest"
-  }
- ,
-  "scripts": {
-    "start": "node src/index.js",
-    "dev": "nodemon src/index.js",
-    "seed": "node src/seed.js"
   }
 }
