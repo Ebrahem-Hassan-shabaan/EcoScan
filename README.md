@@ -9,7 +9,7 @@ Apply the repository layout
 - [Frontend starter](frontend/README.md) - mobile app workspace and dependency baseline
 - [Backend starter](backend/README.md) - API workspace and dependency baseline
  
-**Status legend:** `[ ]` Not started · `[~]` In progress · `[x]` Done
+**Status legend:** `[ ]` Waiting · `[~]` In progress · `<span style="color:green">[x]</span>` Done
  
 ---
  
@@ -38,27 +38,27 @@ We are prioritizing core P1 features. To ensure a flawless demo presentation, th
  
 ## ⚙️ Backend Tasks (Node.js / FastAPI + SQLite)
  
-- [x] **Foundation:** Initialize project structure, set up router/controllers, and configure SQLite connection.
-- [x] **Data Seeding:** Create a script to populate the SQLite DB with ~200 mock products and baseline carbon metrics.
-- [x] **API - Core Scan (Mock):** Create `POST /api/scan` that accepts an image and returns a static JSON response.
+- <span style="color:green">[x]</span> **Foundation:** Initialize project structure, set up router/controllers, and configure SQLite connection.
+- <span style="color:green">[x]</span> **Data Seeding:** Create a script to populate the SQLite DB with ~200 mock products and baseline carbon metrics.
+- <span style="color:green">[x]</span> **API - Core Scan (Mock):** Create `POST /api/scan` that accepts an image and returns a static JSON response.
 - [ ] **API - AI Vision:** Integrate LangChain/OpenAI/Gemini API into the scan endpoint to identify the product and query the DB.
-- [x] **API - Virtual Farm:** Create `GET /api/farm/state` and `POST /api/farm/plant` for tiering, saplings, and tree planting certificates.
-- [x] **API - Gamification:** Create endpoints `GET /api/user/streak` and `POST /api/user/scan-success` to manage daily streaks and farm saplings.
-- [x] **API - Leaderboard:** Create `GET /api/squads/leaderboard` returning a sorted array of mock user scores.
-- [x] **API - Weekly Challenge:** Create `GET /api/challenge/current` and `POST /api/challenge/progress` (supports partial completion rewards).
-- [x] **API - Redemption:** Create `POST /api/redemption/donate` — mock charity webhook, returns a fake GPS coordinate + certificate payload for "Carbon Heavy" tier users.
-- [x] **Stretch - Receipt OCR:** Implement AWS Textract/Tesseract fallback logic for receipt analysis.
-- [x] **API - Receipt OCR Route:** Create `POST /api/scan/receipt` for Textract receipt extraction and structured normalization.
-- [x] **API - Challenge Data Model:** Store weekly/global challenges in SQLite and seed 10 reusable challenge rows.
+- <span style="color:green">[x]</span> **API - Virtual Farm:** Create `GET /api/farm/state` and `POST /api/farm/plant` for tiering, saplings, and tree planting certificates.
+- <span style="color:green">[x]</span> **API - Gamification:** Create endpoints `GET /api/user/streak` and `POST /api/user/scan-success` to manage daily streaks and farm saplings.
+- <span style="color:green">[x]</span> **API - Leaderboard:** Create `GET /api/squads/leaderboard` returning a sorted array of mock user scores.
+- <span style="color:green">[x]</span> **API - Weekly Challenge:** Create `GET /api/challenge/current` and `POST /api/challenge/progress` (supports partial completion rewards).
+- <span style="color:green">[x]</span> **API - Redemption:** Create `POST /api/redemption/donate` — mock charity webhook, returns a fake GPS coordinate + certificate payload for "Carbon Heavy" tier users.
+- <span style="color:green">[x]</span> **Stretch - Receipt OCR:** Implement AWS Textract/Tesseract fallback logic for receipt analysis.
+- <span style="color:green">[x]</span> **API - Receipt OCR Route:** Create `POST /api/scan/receipt` for Textract receipt extraction and structured normalization.
+- <span style="color:green">[x]</span> **API - Challenge Data Model:** Store weekly/global challenges in SQLite and seed 10 reusable challenge rows.
 ---
  
 ## 🤖 AI Engine & Prompt Engineering Tasks
  
 - [ ] **Feature Architecture Selection:** Base implementation uses **Option 1 (Free-Tier Structured Vision)** for MVP scanning, with mock fallback when API quota is exhausted.
-- [x] **AI Task - Safety Fallback:** Implement a deterministic mock safety net inside the service layer. If upstream AI APIs fail or timeout (>3 seconds), return high-fidelity mock data corresponding to the demo products to prevent application crashing.
+- <span style="color:green">[x]</span> **AI Task - Safety Fallback:** Implement a deterministic mock safety net inside the service layer. If upstream AI APIs fail or timeout (>3 seconds), return high-fidelity mock data corresponding to the demo products to prevent application crashing.
 - [ ] **AI Task - Structured Vision Controller:** Implement SDK initialization (OpenAI/Google GenAI) and enforce a strict JSON schema output matching the frontend TypeScript interfaces.
 - [ ] **AI Task - Eco Twin Localization:** Fine-tune the system prompt for the LLM coach to respond with hyper-localized context relevant to Egypt and the Arab world (e.g. structural alternatives found in regional supermarkets).
-- [x] **AI Task - Carbon Score Tiering Logic:** Implement the A/B/C tier thresholds (Green Pioneer / Eco Aware / Carbon Heavy) used by both the Results UI and the monthly Farm Tier calculation.
+- <span style="color:green">[x]</span> **AI Task - Carbon Score Tiering Logic:** Implement the A/B/C tier thresholds (Green Pioneer / Eco Aware / Carbon Heavy) used by both the Results UI and the monthly Farm Tier calculation.
 - [~] **AI Task - OCR Parsing (P3):** Build out the prompt parsing mechanism for multi-item supermarket receipts, converting OCR blocks into iterable product lists. Current scope is Textract extraction plus structured receipt normalization; the richer prompt-based parser is still in progress.
 ---
  
