@@ -30,6 +30,7 @@ const leaderboardRouter = require('./routes/leaderboard');
 const challengeRouter = require('./routes/challenge');
 const redemptionRouter = require('./routes/redemption');
 const ocrRouter = require('./routes/ocr');
+const coachRouter = require('./routes/coach');
 
 app.use('/api/scan', scanRouter);
 app.use('/api/user', userRouter);
@@ -38,6 +39,7 @@ app.use('/api/squads', leaderboardRouter);
 app.use('/api/challenge', challengeRouter);
 app.use('/api/redemption', redemptionRouter);
 app.use('/api/scan', ocrRouter);
+app.use('/api/coach', coachRouter);
 
 const PORT = process.env.PORT || 4000;
 

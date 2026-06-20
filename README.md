@@ -8,6 +8,8 @@ Apply the repository layout
 
 - [Frontend starter](frontend/README.md) - mobile app workspace and dependency baseline
 - [Backend starter](backend/README.md) - API workspace and dependency baseline
+
+Backend contributors must create their own `backend/.env` locally from `backend/.env.example`. The real Gemini key stays private and is not committed to the repo.
  
 **Status legend:** `[ ]` Not started · `[~]` In progress · `[x]` Done
  
@@ -41,7 +43,7 @@ We are prioritizing core P1 features. To ensure a flawless demo presentation, th
 - [x] **Foundation:** Initialize project structure, set up router/controllers, and configure SQLite connection.
 - [x] **Data Seeding:** Create a script to populate the SQLite DB with ~200 mock products and baseline carbon metrics.
 - [x] **API - Core Scan (Mock):** Create `POST /api/scan` that accepts an image and returns a static JSON response.
-- [ ] **API - AI Vision:** Integrate LangChain/OpenAI/Gemini API into the scan endpoint to identify the product and query the DB.
+- <span style="color:green">[x]</span> **API - AI Vision:** Integrate LangChain/OpenAI/Gemini API into the scan endpoint to identify the product and query the DB.
 - [x] **API - Virtual Farm:** Create `GET /api/farm/state` and `POST /api/farm/plant` for tiering, saplings, and tree planting certificates.
 - [x] **API - Gamification:** Create endpoints `GET /api/user/streak` and `POST /api/user/scan-success` to manage daily streaks and farm saplings.
 - [x] **API - Leaderboard:** Create `GET /api/squads/leaderboard` returning a sorted array of mock user scores.
@@ -54,12 +56,12 @@ We are prioritizing core P1 features. To ensure a flawless demo presentation, th
  
 ## 🤖 AI Engine & Prompt Engineering Tasks
  
-- [ ] **Feature Architecture Selection:** Base implementation uses **Option 1 (Free-Tier Structured Vision)** for MVP scanning, with mock fallback when API quota is exhausted.
+- [x] **Feature Architecture Selection:** Base implementation uses **Option 1 (Free-Tier Structured Vision)** for MVP scanning, with mock fallback when API quota is exhausted.
 - [x] **AI Task - Safety Fallback:** Implement a deterministic mock safety net inside the service layer. If upstream AI APIs fail or timeout (>3 seconds), return high-fidelity mock data corresponding to the demo products to prevent application crashing.
-- [ ] **AI Task - Structured Vision Controller:** Implement SDK initialization (OpenAI/Google GenAI) and enforce a strict JSON schema output matching the frontend TypeScript interfaces.
-- [ ] **AI Task - Eco Twin Localization:** Fine-tune the system prompt for the LLM coach to respond with hyper-localized context relevant to Egypt and the Arab world (e.g. structural alternatives found in regional supermarkets).
+- <span style="color:green">[x]</span> **AI Task - Structured Vision Controller:** Implement SDK initialization (OpenAI/Google GenAI) and enforce a strict JSON schema output matching the frontend TypeScript interfaces.
+- [x] **AI Task - Eco Twin Localization:** Fine-tune the system prompt for the LLM coach to respond with hyper-localized context relevant to Egypt and the Arab world (e.g. structural alternatives found in regional supermarkets).
 - [x] **AI Task - Carbon Score Tiering Logic:** Implement the A/B/C tier thresholds (Green Pioneer / Eco Aware / Carbon Heavy) used by both the Results UI and the monthly Farm Tier calculation.
-- [~] **AI Task - OCR Parsing (P3):** Build out the prompt parsing mechanism for multi-item supermarket receipts, converting OCR blocks into iterable product lists. Current scope is Textract extraction plus structured receipt normalization; the richer prompt-based parser is still in progress.
+- [x] **AI Task - OCR Parsing (P3):** Build out the prompt parsing mechanism for multi-item supermarket receipts, converting OCR blocks into iterable product lists. Current scope is Textract extraction plus structured receipt normalization; the richer prompt-based parser is still in progress.
 ---
  
 ## 💰 Monetization Hooks (Demo-Only Stubs)

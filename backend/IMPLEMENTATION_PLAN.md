@@ -41,4 +41,5 @@ A seed database will be created using SQLite containing ~200 mock products and t
 - Express app is wired in `src/index.js` with `/api/scan`, `/api/user`, `/api/farm`, `/api/squads`, `/api/challenge`, `/api/redemption`, and `/api/scan/receipt`.
 - SQLite schema and seeding live in `src/db.js` and `src/seed.js`.
 - OCR receipt extraction is implemented with AWS Textract fallback normalization.
-- AI vision integration is still the main remaining unfinished item for the MVP.
+- AI vision integration is implemented through Gemini in `src/services/ai.js` with a safe mock fallback.
+- Each developer should keep `backend/.env` local and use `backend/.env.example` as the template.
