@@ -2,7 +2,7 @@
  
 This repository contains the MVP for EcoScan, an AI-powered Carbon Footprint Scanner built with React Native and Node.js/FastAPI.
 
-APPly The Repository Layout
+Apply the repository layout
 
 ## Repository Layout
 
@@ -38,25 +38,28 @@ We are prioritizing core P1 features. To ensure a flawless demo presentation, th
  
 ## ⚙️ Backend Tasks (Node.js / FastAPI + SQLite)
  
-- [ ] **Foundation:** Initialize project structure, set up router/controllers, and configure SQLite connection.
-- [ ] **Data Seeding:** Create a script to populate the SQLite DB with ~200 mock products and baseline carbon metrics.
-- [ ] **API - Core Scan (Mock):** Create `POST /api/scan` that accepts an image and returns a static JSON response.
+- [x] **Foundation:** Initialize project structure, set up router/controllers, and configure SQLite connection.
+- [x] **Data Seeding:** Create a script to populate the SQLite DB with ~200 mock products and baseline carbon metrics.
+- [x] **API - Core Scan (Mock):** Create `POST /api/scan` that accepts an image and returns a static JSON response.
 - [ ] **API - AI Vision:** Integrate LangChain/OpenAI/Gemini API into the scan endpoint to identify the product and query the DB.
-- [ ] **API - Gamification:** Create endpoints `GET /api/user/streak` and `POST /api/user/scan-success` to manage daily streaks and farm saplings.
-- [ ] **API - Leaderboard:** Create `GET /api/squads/leaderboard` returning a sorted array of mock user scores.
-- [ ] **API - Weekly Challenge:** Create `GET /api/challenge/current` and `POST /api/challenge/progress` (supports partial completion rewards).
-- [ ] **API - Redemption:** Create `POST /api/redemption/donate` — mock charity webhook, returns a fake GPS coordinate + certificate payload for "Carbon Heavy" tier users.
-- [ ] **Stretch - Receipt OCR:** Implement AWS Textract/Tesseract fallback logic for receipt analysis.
+- [x] **API - Virtual Farm:** Create `GET /api/farm/state` and `POST /api/farm/plant` for tiering, saplings, and tree planting certificates.
+- [x] **API - Gamification:** Create endpoints `GET /api/user/streak` and `POST /api/user/scan-success` to manage daily streaks and farm saplings.
+- [x] **API - Leaderboard:** Create `GET /api/squads/leaderboard` returning a sorted array of mock user scores.
+- [x] **API - Weekly Challenge:** Create `GET /api/challenge/current` and `POST /api/challenge/progress` (supports partial completion rewards).
+- [x] **API - Redemption:** Create `POST /api/redemption/donate` — mock charity webhook, returns a fake GPS coordinate + certificate payload for "Carbon Heavy" tier users.
+- [x] **Stretch - Receipt OCR:** Implement AWS Textract/Tesseract fallback logic for receipt analysis.
+- [x] **API - Receipt OCR Route:** Create `POST /api/scan/receipt` for Textract receipt extraction and structured normalization.
+- [x] **API - Challenge Data Model:** Store weekly/global challenges in SQLite and seed 10 reusable challenge rows.
 ---
  
 ## 🤖 AI Engine & Prompt Engineering Tasks
  
-- [ ] **Feature Architecture Selection:** Base implementation uses **Option 1 (Zero-Shot Structured Vision)** to guarantee data format delivery, upgrading to **Option 2 (Hybrid DB + Eco Twin)** for the live presentation.
-- [ ] **AI Task - Safety Fallback:** Implement a deterministic mock safety net inside the service layer. If upstream AI APIs fail or timeout (>3 seconds), return high-fidelity mock data corresponding to the demo products to prevent application crashing.
+- [ ] **Feature Architecture Selection:** Base implementation uses **Option 1 (Free-Tier Structured Vision)** for MVP scanning, with mock fallback when API quota is exhausted.
+- [x] **AI Task - Safety Fallback:** Implement a deterministic mock safety net inside the service layer. If upstream AI APIs fail or timeout (>3 seconds), return high-fidelity mock data corresponding to the demo products to prevent application crashing.
 - [ ] **AI Task - Structured Vision Controller:** Implement SDK initialization (OpenAI/Google GenAI) and enforce a strict JSON schema output matching the frontend TypeScript interfaces.
 - [ ] **AI Task - Eco Twin Localization:** Fine-tune the system prompt for the LLM coach to respond with hyper-localized context relevant to Egypt and the Arab world (e.g. structural alternatives found in regional supermarkets).
-- [ ] **AI Task - Carbon Score Tiering Logic:** Implement the A/B/C tier thresholds (Green Pioneer / Eco Aware / Carbon Heavy) used by both the Results UI and the monthly Farm Tier calculation.
-- [ ] **AI Task - OCR Parsing (P3):** Build out the prompt parsing mechanism for multi-item supermarket receipts, converting OCR blocks into iterable product lists. Connect to the global `ComingSoonModal` if incomplete 2 hours before the pitch.
+- [x] **AI Task - Carbon Score Tiering Logic:** Implement the A/B/C tier thresholds (Green Pioneer / Eco Aware / Carbon Heavy) used by both the Results UI and the monthly Farm Tier calculation.
+- [~] **AI Task - OCR Parsing (P3):** Build out the prompt parsing mechanism for multi-item supermarket receipts, converting OCR blocks into iterable product lists. Current scope is Textract extraction plus structured receipt normalization; the richer prompt-based parser is still in progress.
 ---
  
 ## 💰 Monetization Hooks (Demo-Only Stubs)

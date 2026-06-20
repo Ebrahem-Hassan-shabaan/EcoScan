@@ -1,0 +1,53 @@
+const express = require('express');
+const router = express.Router();
+const { get, run } = require('../db');
+const { identifyProduct } = require('../services/ai');
+
+// POST /api/scan
+// Body: { barcode?, product_name?, image_url?, use_vision? }
+router.post('/', async (req, res) => {
+  try {
+    const { barcode, product_name, image_url, use_vision } = req.body || {};
+    let product = null;
+
+    // Try barcode lookup first
+    if (barcode) {
+      product = await get('SELECT * FROM products WHERE barcode = ?', [barcode]);
+    }
+
+    // Try product name lookup
+    if (!product && product_name) {
+      product = await get('SELECT * FROM products WHERE name LIKE ? LIMIT 1', [`%${product_name}%`]);
+    }
+
+    // Use Vision AI if image provided or explicitly requested
+    if (!product && (image_url || use_vision)) {
+      const visionResult = await identifyProduct(image_url || '');
+      if (visionResult.success) {
+        // Try to match vision result with DB
+        product = await get('SELECT * FROM products WHERE name LIKE ? LIMIT 1', [`%${visionResult.product_name.split(' ')[0]}%`]);
+        if (!product) {
+          product = { id: null, name: visionResult.product_name, carbon_kg: visionResult.carbon_kg };
+        }
+      }
+    }
+
+    // Safety fallback
+    if (!product) {
+      product = { id: null, name: 'Unknown item (mock)', carbon_kg: 2.5 };
+    }
+
+    // Map to carbon score tier
+    const carbon = product.carbon_kg || 2.5;
+    let tier = 'C';
+    if (carbon <= 1) tier = 'A';
+    else if (carbon <= 4) tier = 'B';
+
+    res.json({ product, carbon_kg: carbon, tier });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'scan_failed' });
+  }
+});
+
+module.exports = router;
