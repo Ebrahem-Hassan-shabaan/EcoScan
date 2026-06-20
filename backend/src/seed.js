@@ -57,8 +57,13 @@ async function seed() {
   // Ensure the ten global challenge rows exist even when the table already has a few entries.
   const challengeColumns = await all('PRAGMA table_info(challenges)');
   const hasWeekNumber = challengeColumns.some(column => column.name === 'week_number');
-  const existingChallenges = await all('SELECT slug, name FROM challenges');
+  const hasSlug = challengeColumns.some(column => column.name === 'slug');
+
+  const existingChallenges = hasSlug 
+    ? await all('SELECT slug, name FROM challenges')
+    : await all('SELECT name FROM challenges');
   const existingSlugSet = new Set(existingChallenges.map(row => row.slug).filter(Boolean));
+  const existingNameSet = new Set(existingChallenges.map(row => row.name));
 
   const challengeDefs = [
     ['plastic-free-week', 'Plastic-Free Week', 'Scan 5 plastic-free items', 5, 50],
@@ -78,7 +83,7 @@ async function seed() {
 
     for (let index = 0; index < challengeDefs.length; index++) {
       const [slug, name, description, target, rewardCoins] = challengeDefs[index];
-      if (existingSlugSet.has(slug)) continue;
+      if (existingNameSet.has(name)) continue;
 
       await run(
         'INSERT INTO challenges (week_number, name, description, target, reward_coins, active) VALUES (?, ?, ?, ?, ?, ?)',
