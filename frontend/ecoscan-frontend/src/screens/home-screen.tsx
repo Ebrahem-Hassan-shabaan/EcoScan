@@ -1,0 +1,375 @@
+import { useRef } from "react";
+import {
+  View,
+  Text,
+  StyleSheet,
+  ScrollView,
+  TouchableOpacity,
+} from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { Ionicons } from "@expo/vector-icons";
+import { colors } from "@/theme/colors";
+import TopNav from "@/components/top-nav";
+import HeroIllustration from "@/components/hero-illustration";
+import AnchorCard from "@/components/anchor-card";
+
+// ---- Trust/stat band — mirrors the "256k+ / 98% / 308+ / 20+" row from
+// the Botanic reference. Mock numbers for now; swap for real backend
+// totals once the Integration task is in.
+const trustStats = [
+  { value: "2s", label: "Scan to score" },
+  { value: "200+", label: "Products tracked" },
+  { value: "5", label: "Revenue streams" },
+  { value: "MENA", label: "Built local-first" },
+];
+
+// ---- The three "core feature" highlights, condensed from the project
+// documentation's feature list for the hero-adjacent intro section.
+const coreFeatures = [
+  {
+    icon: "camera" as const,
+    title: "Snap and know",
+    description:
+      "Photograph any product, barcode, or receipt. Get a carbon score in under 2 seconds, zero typing.",
+  },
+  {
+    icon: "sparkles" as const,
+    title: "Eco Twin coach",
+    description:
+      "A personal AI coach suggests specific swaps, like oat milk instead of cheddar, with the CO2 saved.",
+  },
+  {
+    icon: "people" as const,
+    title: "Green Squads",
+    description:
+      "Form a squad, run weekly challenges, and climb a live leaderboard with friends or classmates.",
+  },
+];
+
+// ---- Anchors to the rest of the app. These point at real routes once
+// each page exists under src/app — for now onPress is a no-op placeholder.
+const anchors = [
+  {
+    icon: "camera" as const,
+    title: "Scan",
+    description:
+      "Capture a product or receipt and get an instant carbon score.",
+  },
+  {
+    icon: "leaf" as const,
+    title: "Virtual farm",
+    description: "See every tree you have earned, planted in your name.",
+  },
+  {
+    icon: "people" as const,
+    title: "Green squad",
+    description: "Compete on the weekly leaderboard with your team.",
+  },
+  {
+    icon: "document-text" as const,
+    title: "Carbon passport",
+    description: "Your monthly Wrapped-style impact report.",
+  },
+];
+
+export default function HomeScreen() {
+  const scrollRef = useRef<ScrollView>(null);
+
+  const handleNavigate = (section: string) => {
+    // Placeholder until real routes exist — swap for router.push('/scan') etc.
+    // For now this just scrolls back to top on any nav tap.
+    scrollRef.current?.scrollTo({ y: 0, animated: true });
+  };
+
+  return (
+    <SafeAreaView style={styles.safeArea} edges={["top"]}>
+      <TopNav onNavigate={handleNavigate} />
+      <ScrollView
+        ref={scrollRef}
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Hero */}
+        <View style={styles.hero}>
+          <Text style={styles.heroEyebrow}>
+            AI-powered carbon footprint scanner
+          </Text>
+          <Text style={styles.heroTitle}>
+            Every scan is a vote{"\n"}for a healthier planet
+          </Text>
+          <Text style={styles.heroSubtitle}>
+            Photograph any product or receipt and instantly see its carbon
+            footprint, personalised greener alternatives, and your progress
+            toward real trees planted.
+          </Text>
+
+          <HeroIllustration />
+
+          <View style={styles.heroButtons}>
+            <TouchableOpacity style={styles.primaryButton} activeOpacity={0.85}>
+              <Ionicons name="camera" size={16} color={colors.bgPrimary} />
+              <Text style={styles.primaryButtonText}>Scan something</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              style={styles.secondaryButton}
+              activeOpacity={0.85}
+            >
+              <Ionicons name="play" size={14} color={colors.textPrimary} />
+              <Text style={styles.secondaryButtonText}>How it works</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+
+        {/* Trust / stat band */}
+        <View style={styles.statsBand}>
+          {trustStats.map((stat) => (
+            <View key={stat.label} style={styles.statItem}>
+              <Text style={styles.statValue}>{stat.value}</Text>
+              <Text style={styles.statLabel}>{stat.label}</Text>
+            </View>
+          ))}
+        </View>
+
+        {/* What EcoScan does */}
+        <View style={styles.section}>
+          <Text style={styles.sectionEyebrow}>What EcoScan does</Text>
+          <Text style={styles.sectionTitle}>
+            Zero-friction climate awareness
+          </Text>
+          <Text style={styles.sectionBody}>
+            Most people have no idea that a kilo of beef produces roughly 30
+            times the emissions of lentils. EcoScan closes that gap with one
+            photo, then turns sustainable choices into a daily habit through
+            streaks, squads, and real tree planting, not just a number on a
+            screen.
+          </Text>
+
+          {coreFeatures.map((feature) => (
+            <View key={feature.title} style={styles.featureRow}>
+              <View style={styles.featureIconWrap}>
+                <Ionicons name={feature.icon} size={18} color={colors.gold} />
+              </View>
+              <View style={styles.featureTextWrap}>
+                <Text style={styles.featureTitle}>{feature.title}</Text>
+                <Text style={styles.featureDescription}>
+                  {feature.description}
+                </Text>
+              </View>
+            </View>
+          ))}
+        </View>
+
+        {/* Anchors to the rest of the app */}
+        <View style={[styles.section, { paddingBottom: 8 }]}>
+          <Text style={styles.sectionEyebrow}>Explore EcoScan</Text>
+          <Text style={styles.sectionTitle}>Jump into the app</Text>
+          <View style={styles.anchorGrid}>
+            {anchors.map((anchor) => (
+              <AnchorCard
+                key={anchor.title}
+                icon={anchor.icon}
+                title={anchor.title}
+                description={anchor.description}
+                onPress={() => handleNavigate(anchor.title.toLowerCase())}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Footer / contact anchor */}
+        <View style={styles.footer}>
+          <Text style={styles.footerTitle}>
+            Built for Egypt and the Arab world
+          </Text>
+          <Text style={styles.footerBody}>
+            EcoScan localises carbon data and eco-alternatives for MENA
+            supermarkets and diets, a market global apps have largely ignored.
+          </Text>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: colors.bgPrimary,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingBottom: 40,
+  },
+  hero: {
+    paddingHorizontal: 24,
+    paddingTop: 28,
+    alignItems: "center",
+  },
+  heroEyebrow: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.gold,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    marginBottom: 12,
+  },
+  heroTitle: {
+    fontSize: 28,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    textAlign: "center",
+    lineHeight: 36,
+    marginBottom: 12,
+  },
+  heroSubtitle: {
+    fontSize: 14,
+    color: colors.textSecondary,
+    textAlign: "center",
+    lineHeight: 21,
+    maxWidth: 320,
+  },
+  heroButtons: {
+    flexDirection: "row",
+    gap: 12,
+    marginTop: 8,
+  },
+  primaryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.gold,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+  },
+  primaryButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.bgPrimary,
+  },
+  secondaryButton: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: "transparent",
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  secondaryButtonText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.textPrimary,
+  },
+  statsBand: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-around",
+    backgroundColor: colors.bgCard,
+    marginHorizontal: 20,
+    marginTop: 28,
+    borderRadius: 16,
+    paddingVertical: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  statItem: {
+    alignItems: "center",
+    minWidth: 72,
+    marginVertical: 6,
+  },
+  statValue: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.gold,
+  },
+  statLabel: {
+    fontSize: 11,
+    color: colors.textSecondary,
+    marginTop: 3,
+    textAlign: "center",
+  },
+  section: {
+    paddingHorizontal: 20,
+    paddingTop: 36,
+  },
+  sectionEyebrow: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: colors.sageLight,
+    letterSpacing: 0.5,
+    textTransform: "uppercase",
+    marginBottom: 6,
+  },
+  sectionTitle: {
+    fontSize: 20,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginBottom: 10,
+  },
+  sectionBody: {
+    fontSize: 13,
+    color: colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: 20,
+  },
+  featureRow: {
+    flexDirection: "row",
+    marginBottom: 16,
+  },
+  featureIconWrap: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: colors.bgCard,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: "center",
+    justifyContent: "center",
+    marginRight: 12,
+  },
+  featureTextWrap: {
+    flex: 1,
+  },
+  featureTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginBottom: 3,
+  },
+  featureDescription: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+  anchorGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "space-between",
+  },
+  footer: {
+    marginHorizontal: 20,
+    marginTop: 20,
+    backgroundColor: colors.bgSection,
+    borderRadius: 16,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  footerTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginBottom: 6,
+  },
+  footerBody: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    lineHeight: 18,
+  },
+});
