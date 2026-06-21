@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 
-const LOCAL_HOST_IP = "192.168.100.25";
+const LOCAL_HOST_IP = "192.168.1.6";
 
 const BASE_URL = Platform.select({
   android: `http://10.0.2.2:4000/api`,
