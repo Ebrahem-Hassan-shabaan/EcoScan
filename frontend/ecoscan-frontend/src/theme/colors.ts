@@ -3,29 +3,35 @@
 // gold/amber accent, soft sage for secondary surfaces.
 
 export const colors = {
-  // backgrounds
-  bgPrimary: "#0d1f17", // near-black forest green — main app background
-  bgCard: "#142b21", // slightly lighter green — card surfaces
-  bgCardElevated: "#1b3328", // for cards that need to pop off other cards
-  bgSection: "#0a1812", // even darker — alternating section background
+  bgPrimary: "#0d1f17",
+  bgCard: "#142b21",
+  bgCardElevated: "#1b3328",
+  bgSection: "#0a1812",
 
-  // accents
-  gold: "#e8c46a", // primary accent — CTAs, highlights, active states
-  goldDark: "#c9a44f", // pressed/darker gold for shadows or borders
-  sage: "#8fa888", // muted green accent — secondary icons, inactive states
-  sageLight: "#a8c2a0", // lighter sage for icon fills on dark bg
+  gold: "#e8c46a",
+  goldDark: "#c9a44f",
+  sage: "#8fa888",
+  sageLight: "#a8c2a0",
 
-  // text
-  textPrimary: "#f5f3ea", // warm off-white — headings
-  textSecondary: "#b8c2ba", // muted sage-gray — body/subtext
-  textMuted: "#76847a", // even more muted — captions, placeholders
+  textPrimary: "#f5f3ea",
+  textSecondary: "#b8c2ba",
+  textMuted: "#76847a",
 
-  // carbon score tiers (used later on Results screen, defined here for consistency)
-  tierA: "#7fb069", // Green Pioneer
-  tierB: "#e8c46a", // Eco Aware
-  tierC: "#d9764a", // Carbon Heavy
+  tierA: "#7fb069",
+  tierB: "#e8c46a",
+  tierC: "#d9764a",
 
-  // utility
   border: "#26392f",
-  flame: "#e8893f", // streak flame color
+  flame: "#e8893f",
+
+  // overlay used on top of hero photography for text legibility
+  heroOverlay: "rgba(13, 31, 23, 0.55)",
+};
+
+// Font families — loaded via expo-font in HomeScreen.
+// 'PlayfairDisplay_700Bold' mirrors the serif display headline style
+// seen in the Botanic reference ("Leafy Beauties For Every Space").
+export const fonts = {
+  serif: "PlayfairDisplay_700Bold",
+  serifRegular: "PlayfairDisplay_400Regular",
 };

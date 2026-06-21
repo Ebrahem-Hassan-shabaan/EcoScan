@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 import { useRef, useEffect, useState } from "react";
 import {
   View,
@@ -7,10 +8,19 @@ import {
   TouchableOpacity,
   ActivityIndicator,
 } from "react-native";
+=======
+import { View, StyleSheet, ScrollView } from "react-native";
+>>>>>>> 80dbef8 (creating the home page and the main styling)
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Ionicons } from "@expo/vector-icons";
+import { Stack } from "expo-router";
+import {
+  useFonts,
+  PlayfairDisplay_700Bold,
+  PlayfairDisplay_400Regular,
+} from "@expo-google-fonts/playfair-display";
 import { colors } from "@/theme/colors";
 import TopNav from "@/components/top-nav";
+<<<<<<< HEAD
 import HeroIllustration from "@/components/hero-illustration";
 import AnchorCard from "@/components/anchor-card";
 import { useRouter } from "expo-router";
@@ -67,8 +77,19 @@ const anchors = [
     description: "Your monthly Wrapped-style impact report.",
   },
 ];
+=======
+import Hero from "@/components/hero";
+import ImpactBanner from "@/components/impact-banner";
+import PartnerStrip from "@/components/partner-strip";
+import ServiceGrid from "@/components/service-grid";
+import StatsRow from "@/components/stats-row";
+>>>>>>> 80dbef8 (creating the home page and the main styling)
 
+// Section order: Nav -> Hero -> Impact banner -> Impact (photo+text)
+// section -> Partner strip -> Service grid -> Stats row.
+// Each component appears exactly once.
 export default function HomeScreen() {
+<<<<<<< HEAD
   const scrollRef = useRef<ScrollView>(null);
   const router = useRouter();
 
@@ -104,6 +125,16 @@ export default function HomeScreen() {
       scrollRef.current?.scrollTo({ y: 0, animated: true });
     }
   };
+=======
+  const [fontsLoaded] = useFonts({
+    PlayfairDisplay_700Bold,
+    PlayfairDisplay_400Regular,
+  });
+
+  if (!fontsLoaded) {
+    return <View style={styles.root} />;
+  }
+>>>>>>> 80dbef8 (creating the home page and the main styling)
 
   const liveStats = [
     { value: userStats ? `${userStats.streak}🔥` : "0🔥", label: "Active Streak" },
@@ -113,14 +144,14 @@ export default function HomeScreen() {
   ];
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top"]}>
-      <TopNav onNavigate={handleNavigate} />
+    <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
+      <Stack.Screen options={{ headerShown: false }} />
+
       <ScrollView
-        ref={scrollRef}
-        style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+<<<<<<< HEAD
         {/* Hero */}
         <View style={styles.hero}>
           <Text style={styles.heroEyebrow}>
@@ -228,22 +259,28 @@ export default function HomeScreen() {
             supermarkets and diets, a market global apps have largely ignored.
           </Text>
         </View>
+=======
+        <TopNav />
+        <Hero />
+        <ImpactBanner />
+        <PartnerStrip />
+        <ServiceGrid />
+        <StatsRow />
+>>>>>>> 80dbef8 (creating the home page and the main styling)
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
+  root: {
     flex: 1,
     backgroundColor: colors.bgPrimary,
-  },
-  scroll: {
-    flex: 1,
   },
   scrollContent: {
     paddingBottom: 40,
   },
+<<<<<<< HEAD
   hero: {
     paddingHorizontal: 24,
     paddingTop: 28,
@@ -414,3 +451,6 @@ const styles = StyleSheet.create({
     lineHeight: 18,
   },
 });
+=======
+});
+>>>>>>> 80dbef8 (creating the home page and the main styling)
