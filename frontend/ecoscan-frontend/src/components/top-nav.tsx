@@ -16,10 +16,6 @@ const NAV_LINKS = [
   { label: "Squad", route: "/squads" as const },
 ];
 
-// Matches the Botanic reference shape exactly: logo+wordmark on the far
-// left, a pill-shaped capsule of nav links in the center, gold rounded
-// CTA button on the far right. Not floating/absolute this time — sits
-// in normal flow at the very top of the page, like the reference.
 export default function TopNav() {
   const router = useRouter();
   const { width } = useWindowDimensions();

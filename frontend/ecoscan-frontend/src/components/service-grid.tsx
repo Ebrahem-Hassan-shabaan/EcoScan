@@ -17,7 +17,7 @@ const SERVICES: Service[] = [
     title: "Scan",
     description: "Snap a product or receipt for an instant carbon score.",
     route: "/scan" as Href,
-    filled: false, //i was writing a special style for it
+    filled: false,
   },
   {
     icon: "sparkles",

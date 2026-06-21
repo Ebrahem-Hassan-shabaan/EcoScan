@@ -50,8 +50,7 @@ export default function FarmScreen() {
   });
 
   const handleTreePress = useCallback((_tree: FarmTree) => {
-    // Placeholder — eventually opens the real-world planting record
-    // from the charity partner, per project doc 3.4.
+
   }, []);
 
   if (!fontsLoaded) {

@@ -8,8 +8,7 @@ import { ProductScanResult } from "@/services/api";
 export default function ResultsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
-  
-  // فك تشفير البيانات الممررة من الكاميرا
+
   const scanData: ProductScanResult = params.data
     ? JSON.parse(params.data as string)
     : {
@@ -55,7 +54,7 @@ export default function ResultsScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      {/* 1. بطاقة النتيجة الرئيسية للتقييم الكربوني */}
+      {}
       <View style={styles.card}>
         <Text style={styles.productName}>{scanData.product.name}</Text>
         <Text style={styles.categoryText}>Category: {scanData.product.category}</Text>
@@ -65,7 +64,7 @@ export default function ResultsScreen() {
           <Text style={styles.carbonUnit}>kg CO2e</Text>
         </View>
 
-        {/* مؤشر النطاق (A/B/C Tiering Display) */}
+        {}
         <View style={[styles.tierRow, { borderColor: tierInfo.color }]}>
           <Ionicons name={tierInfo.icon} size={24} color={tierInfo.color} />
           <View style={{ flex: 1 }}>
@@ -75,7 +74,7 @@ export default function ResultsScreen() {
         </View>
       </View>
 
-      {/* 2. قسم المدرب البيئي الذكي (Eco Twin Coach) */}
+      {}
       <View style={styles.coachSection}>
         <View style={styles.coachHeader}>
           <Ionicons name="sparkles" size={20} color={colors.gold} />
@@ -84,22 +83,22 @@ export default function ResultsScreen() {
         <Text style={styles.coachBody}>{scanData.eco_twin_advice.advice}</Text>
       </View>
 
-      {/* 3. قسم البدائل المحلية المستدامة */}
+      {}
       {scanData.eco_twin_advice.alternatives && scanData.eco_twin_advice.alternatives.length > 0 && (
         <View style={styles.alternativesSection}>
           <Text style={styles.sectionTitle}>埃及 & Local Swap Recommendations</Text>
-          
+
           {scanData.eco_twin_advice.alternatives.map((alt, idx) => (
             <View key={idx} style={styles.altCard}>
               <View style={styles.altHeader}>
                 <Text style={styles.altName}>{alt.name}</Text>
                 {alt.sponsored && <Text style={styles.sponsoredBadge}>Local Partner</Text>}
               </View>
-              
+
               <Text style={styles.altSavings}>🌱 Saves {alt.co2_savings.toFixed(1)} kg CO2e</Text>
               <Text style={styles.altEquiv}>({alt.impact_equivalent})</Text>
 
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.swapBtn}
                 onPress={() => Linking.openURL(alt.affiliate_link)}
               >
@@ -111,10 +110,10 @@ export default function ResultsScreen() {
         </View>
       )}
 
-      {/* 4. أزرار التحكم السفلية */}
+      {}
       <View style={styles.footerButtons}>
         {scanData.tier === "C" && (
-          <TouchableOpacity 
+          <TouchableOpacity
             style={[styles.primaryAction, { backgroundColor: colors.tierC }]}
             onPress={() => router.push("/redemption")}
           >
@@ -123,7 +122,7 @@ export default function ResultsScreen() {
           </TouchableOpacity>
         )}
 
-        <TouchableOpacity 
+        <TouchableOpacity
           style={styles.secondaryAction}
           onPress={() => router.replace("/")}
         >

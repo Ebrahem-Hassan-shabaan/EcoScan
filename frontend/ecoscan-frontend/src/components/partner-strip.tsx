@@ -2,10 +2,6 @@ import { View, Text, StyleSheet } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 
-// Matches the gold "logoipsum" partner strip shape from the reference —
-// here standing in for data/tech partners EcoScan's docs mention
-// (OpenFoodFacts, Ecoinvent, GHG Protocol, etc.) rather than fake brand
-// logos, since inventing logo marks would misrepresent real partnerships.
 const PARTNERS = [
   "OpenFoodFacts",
   "Ecoinvent",

@@ -16,7 +16,7 @@ export default function CarbonPassportScreen() {
         const result = await EcoScanAPI.getCoachRecommendations(1);
         setData(result);
       } catch (err) {
-        // عدلنا السطر ده عشان يطبع تحذير بسيط بدل ما يوقف الشاشة
+
         console.log("Backend coach recommendations not found, using default values.");
       } finally {
         setLoading(false);
@@ -50,7 +50,7 @@ export default function CarbonPassportScreen() {
         <View style={{ width: 40 }} />
       </View>
 
-      {/* بطاقة جواز السفر الكربوني الفاخرة */}
+      {}
       <View style={styles.passportCard}>
         <View style={styles.passportHeader}>
           <Ionicons name="globe-outline" size={28} color={colors.gold} />
@@ -79,7 +79,7 @@ export default function CarbonPassportScreen() {
         </View>
       </View>
 
-      {/* قسم نصيحة المدرب الكربوني */}
+      {}
       <View style={styles.section}>
         <Text style={styles.sectionTitle}>Summary Report</Text>
         <View style={styles.reportBox}>

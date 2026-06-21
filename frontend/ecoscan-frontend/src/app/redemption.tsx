@@ -10,7 +10,7 @@ export default function RedemptionScreen() {
   const [loading, setLoading] = useState(false);
   const [donating, setDonating] = useState(false);
   const [donationSuccess, setDonationSuccess] = useState<DonationResult | null>(null);
-  
+
   const router = useRouter();
 
   useEffect(() => {
@@ -45,7 +45,6 @@ export default function RedemptionScreen() {
     return <View style={styles.loadingContainer}><ActivityIndicator color={colors.gold} size="large" /></View>;
   }
 
-  // في حال نجاح التبرع، نعرض الشهادة الرقمية فوراً!
   if (donationSuccess) {
     const cert = donationSuccess.certificate;
     return (
@@ -53,15 +52,15 @@ export default function RedemptionScreen() {
         <View style={styles.certFrame}>
           <Text style={styles.certHeader}>CERTIFICATE OF PLANTING</Text>
           <Ionicons name="ribbon-outline" size={48} color={colors.gold} style={{ alignSelf: "center", marginVertical: 14 }} />
-          
+
           <Text style={styles.presentedTo}>This certificate is proudly presented to</Text>
           <Text style={styles.recipientName}>{cert.recipient}</Text>
-          
+
           <Text style={styles.certStatement}>
             for successfully offsetting carbon emissions by planting
           </Text>
           <Text style={styles.treesPlantedCount}>{cert.trees_planted} Native Egyptian Tree(s)</Text>
-          
+
           <Text style={styles.partnerInfo}>through {cert.charity_partner}</Text>
           <Text style={styles.certDate}>Date: {new Date(cert.issue_date).toLocaleDateString()}</Text>
 
@@ -70,8 +69,8 @@ export default function RedemptionScreen() {
             <Text style={styles.geoText}>Coordinates: {cert.coordinates.lat}, {cert.coordinates.lng}</Text>
           </View>
 
-          <TouchableOpacity 
-            style={styles.mapBtn} 
+          <TouchableOpacity
+            style={styles.mapBtn}
             onPress={() => Linking.openURL(cert.satellite_map_url)}
           >
             <Ionicons name="map-outline" size={14} color={colors.bgPrimary} />
@@ -81,8 +80,8 @@ export default function RedemptionScreen() {
           <Text style={styles.certId}>Certificate ID: {cert.certificate_id}</Text>
         </View>
 
-        <TouchableOpacity 
-          style={styles.doneBtn} 
+        <TouchableOpacity
+          style={styles.doneBtn}
           onPress={() => { setDonationSuccess(null); router.replace("/"); }}
         >
           <Text style={styles.doneBtnText}>Back to Dashboard</Text>
@@ -112,17 +111,17 @@ export default function RedemptionScreen() {
       </View>
 
       <Text style={styles.sectionTitle}>Plant a Tree Options</Text>
-      
-      {/* خيار التبرع بشجرة واحدة (25 نقطة كربون) */}
+
+      {}
       <View style={styles.optionCard}>
         <View style={styles.optionHeader}>
           <Text style={styles.optionName}>Acacia Tree Sapling</Text>
           <Text style={styles.optionCost}>25 Coins</Text>
         </View>
         <Text style={styles.optionDesc}>Planted in Sinai / Al-Amal forest to restore local desert soil.</Text>
-        
-        <TouchableOpacity 
-          style={[styles.donateBtn, coins < 25 && styles.disabledBtn]} 
+
+        <TouchableOpacity
+          style={[styles.donateBtn, coins < 25 && styles.disabledBtn]}
           onPress={() => handleDonate(25)}
           disabled={coins < 25 || donating}
         >
@@ -137,16 +136,16 @@ export default function RedemptionScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* خيار التبرع بـ 3 أشجار (75 نقطة كربون) */}
+      {}
       <View style={styles.optionCard}>
         <View style={styles.optionHeader}>
           <Text style={styles.optionName}>Desert Forest Bundle</Text>
           <Text style={styles.optionCost}>75 Coins</Text>
         </View>
         <Text style={styles.optionDesc}>Plants 3 native saplings with localized drip-irrigation infrastructure.</Text>
-        
-        <TouchableOpacity 
-          style={[styles.donateBtn, coins < 75 && styles.disabledBtn]} 
+
+        <TouchableOpacity
+          style={[styles.donateBtn, coins < 75 && styles.disabledBtn]}
           onPress={() => handleDonate(75)}
           disabled={coins < 75 || donating}
         >
@@ -186,7 +185,7 @@ const styles = StyleSheet.create({
   donateBtn: { backgroundColor: colors.gold, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 12, borderRadius: 24 },
   donateBtnText: { color: colors.bgPrimary, fontWeight: "700", fontSize: 13 },
   disabledBtn: { backgroundColor: colors.border, opacity: 0.5 },
-  // تصميم الشهادة
+
   certContent: { padding: 20, paddingVertical: 40, alignItems: "center" },
   certFrame: { width: "100%", backgroundColor: colors.bgCard, borderWidth: 2, borderColor: colors.gold, borderRadius: 16, padding: 24, alignItems: "center", position: "relative" },
   certHeader: { color: colors.gold, fontSize: 13, fontWeight: "700", letterSpacing: 2 },

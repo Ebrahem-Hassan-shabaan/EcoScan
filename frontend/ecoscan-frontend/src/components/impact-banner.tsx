@@ -10,7 +10,7 @@ const PLANT_OVERFLOW_TOP = 90;
 export default function ImpactBanner() {
   return (
     <View style={styles.outerWrap}>
-      {/* Main card */}
+      {}
       <View style={styles.card}>
         <View style={styles.contentColumn}>
           <View style={styles.topRow}>
@@ -53,11 +53,11 @@ export default function ImpactBanner() {
           </View>
         </View>
 
-        {/* Empty lane reserved for plant */}
+        {}
         <View style={styles.rightSpacer} />
       </View>
 
-      {/* Plant layer */}
+      {}
       <View style={styles.plantClipMask} pointerEvents="none">
         <Image
           source={PLANT_IMAGE}
@@ -73,7 +73,6 @@ const styles = StyleSheet.create({
   outerWrap: {
     marginHorizontal: 20,
 
-    // Creates space for the leaves above
     marginTop: 70,
 
     position: "relative",
@@ -103,14 +102,7 @@ const styles = StyleSheet.create({
     width: "34%",
   },
 
-  /*
-   * This acts like a window.
-   *
-   * - Starts ABOVE the card
-   * - Clips the right side
-   * - Allows the leaves to appear higher than the card
-   */
-  plantClipMask: {
+    plantClipMask: {
     position: "absolute",
 
     right: 0,
@@ -133,17 +125,9 @@ const styles = StyleSheet.create({
 
     height: 420,
 
-    /*
-     * Push left so only part of it appears.
-     * Increase magnitude to reveal less.
-     */
-    left: -35,
+        left: -35,
 
-    /*
-     * Anchor to bottom.
-     * Use -10 if you want a tiny bit of pot hidden.
-     */
-    bottom: -23,
+        bottom: -23,
   },
 
   topRow: {

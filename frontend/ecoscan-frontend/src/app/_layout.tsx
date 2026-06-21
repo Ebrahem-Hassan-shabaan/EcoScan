@@ -10,8 +10,8 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
-      
-      {/* الحل الآمن: لو ويب هيشغل الـ Stack، لو موبايل هيشغل كود زميلك */}
+
+      {}
       {Platform.OS === 'web' ? (
         <Stack screenOptions={{ headerShown: false, animation: 'fade' }}>
           <Stack.Screen name="index" />

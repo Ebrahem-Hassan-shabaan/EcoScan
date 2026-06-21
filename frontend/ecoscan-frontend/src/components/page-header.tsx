@@ -7,9 +7,6 @@ type PageHeaderProps = {
   subtitle?: string;
 };
 
-// Shared header block for non-hero pages (Farm, Squads, etc.) — keeps the
-// eyebrow/serif-title/subtitle pattern consistent across every Lane A
-// screen without copy-pasting styles into each file.
 export default function PageHeader({
   eyebrow,
   title,

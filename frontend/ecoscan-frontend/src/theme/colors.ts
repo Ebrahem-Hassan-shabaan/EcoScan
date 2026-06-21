@@ -1,6 +1,4 @@
-// EcoScan color palette
-// Pulled from the Botanic landing page reference: dark forest green base,
-// gold/amber accent, soft sage for secondary surfaces.
+
 
 export const colors = {
   bgPrimary: "#0d1f17",
@@ -24,13 +22,9 @@ export const colors = {
   border: "#26392f",
   flame: "#e8893f",
 
-  // overlay used on top of hero photography for text legibility
   heroOverlay: "rgba(13, 31, 23, 0.55)",
 };
 
-// Font families — loaded via expo-font in HomeScreen.
-// 'PlayfairDisplay_700Bold' mirrors the serif display headline style
-// seen in the Botanic reference ("Leafy Beauties For Every Space").
 export const fonts = {
   serif: "PlayfairDisplay_700Bold",
   serifRegular: "PlayfairDisplay_400Regular",

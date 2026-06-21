@@ -9,14 +9,9 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fonts } from "@/theme/colors";
 
-// Test-only placeholder photography via Unsplash — swap for owned/licensed
-// imagery before shipping.
 const HERO_IMAGE_URL =
   "https://images.unsplash.com/photo-1542838132-92c53300491e?w=900&q=80";
 
-// Matches the Botanic hero shape: full-bleed photo, dark overlay, large
-// centered serif headline, short subtitle, two pill buttons side by side
-// (one solid, one outline + icon) — same as "Watch Our Video" / "Call Us Now".
 export default function Hero() {
   const router = useRouter();
 

@@ -1,12 +1,10 @@
 import { Platform } from "react-native";
 
-// استبدلي هذا الـ IP بـ IP جهازك المحلي عند تشغيل التطبيق على الهاتف الحقيقي
-// في المحاكي الخاص بأندرويد نقوم باستخدام 10.0.2.2 كعنوان افتراضي للجهاز المضيف
-const LOCAL_HOST_IP = "192.168.1.142"; // الـ IP بتاعك الحالي صح وممتاز
+const LOCAL_HOST_IP = "192.168.1.142";
 
 const BASE_URL = Platform.select({
-  android: `http://10.0.2.2:4000/api`, // للمحاكي الافتراضي لأندرويد
-  ios: `http://${LOCAL_HOST_IP}:4000/api`, // تم التعديل هنا ليفهم الـ IP الحقيقي
+  android: `http://10.0.2.2:4000/api`,
+  ios: `http://${LOCAL_HOST_IP}:4000/api`,
   default: `http://${LOCAL_HOST_IP}:4000/api`,
 });
 
@@ -71,16 +69,15 @@ export interface DonationResult {
 }
 
 export const EcoScanAPI = {
-  // 1. الحصول على حالة المستخدم الحالية (Streak & Coins)
+
   getUserStats: async (userId: number = 1): Promise<{ user: UserStats }> => {
     const res = await fetch(`${BASE_URL}/user/streak?userId=${userId}`);
     if (!res.ok) throw new Error("Failed to fetch user stats");
     return res.json();
   },
 
-  // 2. إرسال صورة للمسح البيئي واستخراج النتائج
   scanProductImage: async (base64Image: string, userId: number = 1): Promise<ProductScanResult> => {
-    // نقوم بإرسال الصورة كـ base64 إلى الـ Backend
+
     const res = await fetch(`${BASE_URL}/scan`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -89,7 +86,6 @@ export const EcoScanAPI = {
     if (!res.ok) throw new Error("Product scan failed");
     const scanData = await res.json();
 
-    // بعد نجاح المسح، نقوم بتحديث نقاط المستخدم وسجله في قاعدة البيانات
     await fetch(`${BASE_URL}/user/scan-success`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
@@ -99,14 +95,12 @@ export const EcoScanAPI = {
     return scanData;
   },
 
-  // 3. الحصول على نصائح وتوصيات جواز الكربون (Carbon Passport)
   getCoachRecommendations: async (userId: number = 1): Promise<CoachAdviceResult> => {
     const res = await fetch(`${BASE_URL}/coach/recommendations?userId=${userId}`);
     if (!res.ok) throw new Error("Failed to fetch coach recommendations");
     return res.json();
   },
 
-  // 4. إجراء تبرع بالـ Eco Coins لزراعة شجرة حقيقية
   donateEcoCoins: async (userId: number = 1, amountEgp: number = 25): Promise<DonationResult> => {
     const res = await fetch(`${BASE_URL}/redemption/donate`, {
       method: "POST",

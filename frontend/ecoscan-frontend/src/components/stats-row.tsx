@@ -8,9 +8,6 @@ const STATS = [
   { value: "5", label: "Revenue streams" },
 ];
 
-// Matches the "We Achieved Best From Gardening / 256k+ / 98% / 308+ /
-// 20+" closing band: a left-aligned serif headline, then a row of gold
-// big-number stats with muted labels underneath. Stacked for phone width.
 export default function StatsRow() {
   return (
     <View style={styles.container}>

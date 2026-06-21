@@ -12,7 +12,7 @@ export default function ScanScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  
+
   const cameraRef = useRef<any>(null);
   const router = useRouter();
 
@@ -32,7 +32,6 @@ export default function ScanScreen() {
     );
   }
 
-  // التقاط الصورة
   const takePicture = async () => {
     if (cameraRef.current) {
       try {
@@ -48,14 +47,13 @@ export default function ScanScreen() {
     }
   };
 
-  // إرسال الصورة وتحليلها
   const analyzeProduct = async () => {
     if (!photoBase64) return;
     setLoading(true);
     setErrorMsg(null);
     try {
       const result = await EcoScanAPI.scanProductImage(photoBase64);
-      // نقوم بتوجيه المستخدم لشاشة النتائج مع تمرير البيانات كـ Stringified JSON
+
       router.replace({
         pathname: "/results",
         params: { data: JSON.stringify(result) }
@@ -69,7 +67,7 @@ export default function ScanScreen() {
 
   return (
     <View style={styles.container}>
-      {/* 1. حالة تأكيد الصورة (Confirm State) */}
+      {}
       {photoUri ? (
         <View style={styles.previewContainer}>
           <Image source={{ uri: photoUri }} style={styles.previewImage} />
@@ -97,8 +95,7 @@ export default function ScanScreen() {
           )}
         </View>
       ) : (
-        /* 2. بث الكاميرا الحي (Capture State) */
-        <CameraView style={styles.camera} ref={cameraRef}>
+                <CameraView style={styles.camera} ref={cameraRef}>
           <View style={styles.overlayContainer}>
             <View style={styles.headerRow}>
               <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
@@ -108,7 +105,7 @@ export default function ScanScreen() {
               <View style={{ width: 40 }} />
             </View>
 
-            {/* إطار المسح الضوئي الذكي */}
+            {}
             <View style={styles.scannerFrame}>
               <View style={styles.cornerTL} />
               <View style={styles.cornerTR} />
@@ -117,7 +114,7 @@ export default function ScanScreen() {
               <Text style={styles.helperText}>Align barcode, receipt or product inside</Text>
             </View>
 
-            {/* زر التقاط الصورة */}
+            {}
             <View style={styles.actionContainer}>
               <TouchableOpacity style={styles.captureButton} onPress={takePicture}>
                 <View style={styles.captureInnerCircle} />

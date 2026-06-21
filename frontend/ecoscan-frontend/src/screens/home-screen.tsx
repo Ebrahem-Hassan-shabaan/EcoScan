@@ -14,9 +14,6 @@ import PartnerStrip from "@/components/partner-strip";
 import ServiceGrid from "@/components/service-grid";
 import StatsRow from "@/components/stats-row";
 
-// Section order: Nav -> Hero -> Impact banner -> Impact (photo+text)
-// section -> Partner strip -> Service grid -> Stats row.
-// Each component appears exactly once.
 export default function HomeScreen() {
   const [fontsLoaded] = useFonts({
     PlayfairDisplay_700Bold,
