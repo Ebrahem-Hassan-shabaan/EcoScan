@@ -168,7 +168,7 @@ async function callGroqVision(apiKey, modelName, systemPrompt, imageBase64, mime
 }
 
 async function identifyProduct(imageInput, retryDepth = 0) {
-  if (retryDepth > 3) {
+  if (retryDepth > 10) {
     console.error('[Vision API] Max API retries reached. Falling back to mock data.');
     return getFallbackProduct();
   }
@@ -246,8 +246,9 @@ Rules:
   } catch (err) {
     console.error(`[Vision API] Error with key ${activeKey.api_key.slice(0, 10)}...:`, err.message);
     const isQuotaError = err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit');
+    const isApiKeyError = err.message.includes('401') || err.message.includes('400') || err.message.includes('403') || err.message.toLowerCase().includes('api key') || err.message.toLowerCase().includes('invalid');
     
-    if (isQuotaError) {
+    if (isQuotaError || isApiKeyError) {
       await markLimitReached('vision', activeKey.api_key);
       // Retry recursively with the next key
       return identifyProduct(imageInput, retryDepth + 1);
@@ -273,7 +274,7 @@ async function structuredProductIdentify(imageInput) {
 }
 
 async function getEcoTwinAdvice(productName, carbonKg, category, retryDepth = 0) {
-  if (retryDepth > 3) {
+  if (retryDepth > 10) {
     throw new Error('Max API retries reached for Eco Twin advice.');
   }
 
@@ -347,8 +348,9 @@ Rules:
     const keyMsg = activeKey ? `key ${activeKey.api_key.slice(0, 10)}...` : 'unknown key';
     console.error(`[Reasoning API] Error with ${keyMsg}:`, err.message);
     const isQuotaError = activeKey && (err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit'));
+    const isApiKeyError = activeKey && (err.message.includes('401') || err.message.includes('400') || err.message.includes('403') || err.message.toLowerCase().includes('api key') || err.message.toLowerCase().includes('invalid'));
     
-    if (isQuotaError) {
+    if (isQuotaError || isApiKeyError) {
       await markLimitReached('reasoning', activeKey.api_key);
       // Retry recursively with the next key
       return getEcoTwinAdvice(productName, carbonKg, category, retryDepth + 1);
@@ -375,7 +377,7 @@ Rules:
 }
 
 async function getHistoryCoachAdvice(scans, retryDepth = 0) {
-  if (retryDepth > 3) {
+  if (retryDepth > 10) {
     throw new Error('Max API retries reached for history coach advice.');
   }
 
@@ -430,8 +432,9 @@ Rules:
     const keyMsg = activeKey ? `key ${activeKey.api_key.slice(0, 10)}...` : 'unknown key';
     console.error(`[Coach API] Error with ${keyMsg}:`, err.message);
     const isQuotaError = activeKey && (err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit'));
+    const isApiKeyError = activeKey && (err.message.includes('401') || err.message.includes('400') || err.message.includes('403') || err.message.toLowerCase().includes('api key') || err.message.toLowerCase().includes('invalid'));
     
-    if (isQuotaError) {
+    if (isQuotaError || isApiKeyError) {
       await markLimitReached('reasoning', activeKey.api_key);
       return getHistoryCoachAdvice(scans, retryDepth + 1);
     }

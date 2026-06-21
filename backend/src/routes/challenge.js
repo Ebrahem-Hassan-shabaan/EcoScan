@@ -61,6 +61,38 @@ router.get('/current', async (req, res) => {
   }
 });
 
+// GET /api/challenge/progress?userId=1
+router.get('/progress', async (req, res) => {
+  try {
+    const userId = parseInt(req.query.userId || '1', 10);
+    const { challenge } = await getCurrentChallenge();
+    if (!challenge) return res.status(404).json({ error: 'challenge_not_found' });
+
+    const progressRow = await get(
+      'SELECT progress, completed FROM challenge_progress WHERE user_id = ? AND challenge_id = ?',
+      [userId, challenge.id]
+    );
+
+    const progress = progressRow?.progress || 0;
+    const completed = progressRow?.completed === 1;
+    const percentComplete = Math.floor((progress / challenge.target) * 100);
+
+    res.json({
+      challenge_id: challenge.id,
+      challenge_name: challenge.name,
+      description: challenge.description,
+      progress,
+      target: challenge.target,
+      percent_complete: percentComplete,
+      completed,
+      reward_coins: challenge.reward_coins
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'progress_error' });
+  }
+});
+
 // POST /api/challenge/progress
 // Track user progress on current challenge
 router.post('/progress', async (req, res) => {

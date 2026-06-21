@@ -107,6 +107,23 @@ async function init() {
     status TEXT DEFAULT 'ready to work',
     last_limit_reached TEXT
   );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS squads (
+    id INTEGER PRIMARY KEY,
+    name TEXT UNIQUE NOT NULL,
+    invite_code TEXT UNIQUE NOT NULL,
+    created_at TEXT DEFAULT (datetime('now'))
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS squad_members (
+    id INTEGER PRIMARY KEY,
+    squad_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    joined_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(squad_id) REFERENCES squads(id),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    UNIQUE(squad_id, user_id)
+  );`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

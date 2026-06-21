@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 
-const LOCAL_HOST_IP = "192.168.1.142";
+const LOCAL_HOST_IP = "192.168.100.25";
 
 const BASE_URL = Platform.select({
   android: `http://10.0.2.2:4000/api`,
@@ -68,6 +68,118 @@ export interface DonationResult {
   remaining_eco_coins: number;
 }
 
+export interface FarmStateResult {
+  user_id: number;
+  tier: string;
+  saplings: number;
+  trees_planted: number;
+  eco_coins: number;
+  total_carbon_scanned: number;
+  streak: number;
+  challenges_joined: number;
+}
+
+export interface PlantTreeResult {
+  trees_planted: number;
+  coordinates: { lat: string; lng: string };
+  certificate_id: string;
+  charity: string;
+  trees_still_growing: number;
+}
+
+export interface LeaderboardResult {
+  leaderboard: Array<{
+    rank: number;
+    user_id: number;
+    name: string;
+    eco_coins: number;
+    streak: number;
+    scans_this_week: number;
+  }>;
+}
+
+export interface ChallengeInfo {
+  challenge_id: number;
+  name: string;
+  description: string;
+  target: number;
+  reward_coins: number;
+  challenge_key: string;
+}
+
+export interface ChallengeProgressInfo {
+  challenge_id: number;
+  challenge_name: string;
+  description: string;
+  progress: number;
+  target: number;
+  percent_complete: number;
+  completed: boolean;
+  reward_coins: number;
+}
+
+export interface ChallengeProgressResult {
+  challenge_name: string;
+  progress: number;
+  target: number;
+  percent_complete: number;
+  completed: boolean;
+  reward_coins: number;
+  badge: string | null;
+}
+
+export interface SquadMember {
+  id: number;
+  name: string;
+  eco_coins: number;
+  streak: number;
+}
+
+export interface SquadDetails {
+  id: number;
+  name: string;
+  invite_code: string;
+  members: SquadMember[];
+}
+
+export interface MySquadResult {
+  squads: SquadDetails[];
+}
+
+export interface ReceiptScanResult {
+  mode: string;
+  success: boolean;
+  receipt: {
+    merchant_name: string;
+    receipt_date: string;
+    items: Array<{
+      item_name: string;
+      quantity: number | string;
+      price: number;
+      carbon_kg: number;
+      category: string;
+      tier: 'A' | 'B' | 'C';
+      alternative: {
+        name: string;
+        carbon_kg: number;
+        co2_savings: number;
+        sponsored: boolean;
+        affiliate_link: string;
+      } | null;
+    }>;
+  };
+}
+
+export interface SquadResult {
+  success: boolean;
+  squad: SquadDetails;
+}
+
+export interface AddSquadMemberResult {
+  success: boolean;
+  added_user: { id: number; name: string };
+}
+
 export const EcoScanAPI = {
 
   getUserStats: async (userId: number = 1): Promise<{ user: UserStats }> => {
@@ -77,11 +189,10 @@ export const EcoScanAPI = {
   },
 
   scanProductImage: async (base64Image: string, userId: number = 1): Promise<ProductScanResult> => {
-
     const res = await fetch(`${BASE_URL}/scan`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ image_base64: base64Image, use_vision: true }),
+      body: JSON.stringify({ image_base_64: base64Image, use_vision: true }),
     });
     if (!res.ok) throw new Error("Product scan failed");
     const scanData = await res.json();
@@ -112,5 +223,129 @@ export const EcoScanAPI = {
       throw new Error(errData.error || "Donation failed");
     }
     return res.json();
+  },
+
+  getFarmState: async (userId: number = 1): Promise<FarmStateResult> => {
+    const res = await fetch(`${BASE_URL}/farm/state?userId=${userId}`);
+    if (!res.ok) throw new Error("Failed to fetch farm state");
+    return res.json();
+  },
+
+  plantTree: async (userId: number = 1, saplings: number = 5): Promise<PlantTreeResult> => {
+    const res = await fetch(`${BASE_URL}/farm/plant`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, saplings }),
+    });
+    if (!res.ok) throw new Error("Planting tree failed");
+    return res.json();
+  },
+
+  getLeaderboard: async (): Promise<LeaderboardResult> => {
+    const res = await fetch(`${BASE_URL}/squads/leaderboard`);
+    if (!res.ok) throw new Error("Failed to fetch leaderboard");
+    return res.json();
+  },
+
+  getChallengeProgress: async (userId: number = 1): Promise<ChallengeProgressInfo> => {
+    const res = await fetch(`${BASE_URL}/challenge/progress?userId=${userId}`);
+    if (!res.ok) throw new Error("Failed to fetch challenge progress");
+    return res.json();
+  },
+
+  getCurrentChallenge: async (): Promise<ChallengeInfo> => {
+    const res = await fetch(`${BASE_URL}/challenge/current`);
+    if (!res.ok) throw new Error("Failed to fetch current challenge");
+    return res.json();
+  },
+
+  updateChallengeProgress: async (userId: number = 1, itemsCompleted: number): Promise<ChallengeProgressResult> => {
+    const res = await fetch(`${BASE_URL}/challenge/progress`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, itemsCompleted }),
+    });
+    if (!res.ok) throw new Error("Failed to update challenge progress");
+    return res.json();
+  },
+
+  getMySquad: async (userId: number = 1): Promise<MySquadResult> => {
+    const res = await fetch(`${BASE_URL}/squads/my-squad?userId=${userId}`);
+    if (!res.ok) throw new Error("Failed to fetch user squads");
+    return res.json();
+  },
+
+  createSquad: async (userId: number = 1, name: string): Promise<SquadResult> => {
+    const res = await fetch(`${BASE_URL}/squads/create`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, name }),
+    });
+    if (!res.ok) {
+      const errData = await res.json();
+      throw new Error(errData.error || "Failed to create squad");
+    }
+    return res.json();
+  },
+
+  joinSquad: async (userId: number = 1, inviteCode: string): Promise<SquadResult> => {
+    const res = await fetch(`${BASE_URL}/squads/join`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, inviteCode }),
+    });
+    if (!res.ok) {
+      const errData = await res.json();
+      throw new Error(errData.error || "Failed to join squad");
+    }
+    return res.json();
+  },
+
+  leaveSquad: async (userId: number = 1, squadId: number): Promise<{ success: boolean }> => {
+    const res = await fetch(`${BASE_URL}/squads/leave`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, squadId }),
+    });
+    if (!res.ok) throw new Error("Failed to leave squad");
+    return res.json();
+  },
+
+  addSquadMember: async (squadId: number, username: string): Promise<AddSquadMemberResult> => {
+    const res = await fetch(`${BASE_URL}/squads/add-member`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ squadId, username }),
+    });
+    if (!res.ok) {
+      const errData = await res.json();
+      throw new Error(errData.error || "Failed to add squad member");
+    }
+    return res.json();
+  },
+
+  scanReceiptImage: async (base64Image: string, userId: number = 1): Promise<ReceiptScanResult> => {
+    const res = await fetch(`${BASE_URL}/scan/receipt`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image_base_64: base64Image }),
+    });
+    if (!res.ok) throw new Error("Receipt scan failed");
+    const scanData = await res.json();
+
+    if (scanData.success && scanData.receipt && Array.isArray(scanData.receipt.items)) {
+      for (const item of scanData.receipt.items) {
+        try {
+          await fetch(`${BASE_URL}/user/scan-success`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ userId, carbon_kg: item.carbon_kg }),
+          });
+        } catch (e) {
+          console.error("Failed to log receipt item scan success:", e);
+        }
+      }
+    }
+    return scanData;
   }
 };

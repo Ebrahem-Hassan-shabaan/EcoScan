@@ -107,7 +107,7 @@ export default function RedemptionScreen() {
           <Text style={styles.coinsNumber}>{coins}</Text>
           <Text style={styles.coinsLabel}>Coins</Text>
         </View>
-        <Text style={styles.coinsDesc}>Deduct 25 coins to plant 1 native tree in Egypt's Green Belt Initiative.</Text>
+        <Text style={styles.coinsDesc}>Deduct 25 coins to plant 1 native tree in {"Egypt's"} Green Belt Initiative.</Text>
       </View>
 
       <Text style={styles.sectionTitle}>Plant a Tree Options</Text>

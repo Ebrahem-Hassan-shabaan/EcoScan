@@ -1,35 +1,29 @@
-import { useCallback } from "react";
+import { useState, useEffect, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useRouter } from "expo-router";
 import {
   useFonts,
   PlayfairDisplay_700Bold,
   PlayfairDisplay_400Regular,
 } from "@expo-google-fonts/playfair-display";
 import { Ionicons } from "@expo/vector-icons";
-import { colors, fonts } from "@/theme/colors";
+import { colors } from "@/theme/colors";
 import PageHeader from "@/components/page-header";
+import { EcoScanAPI, FarmStateResult } from "@/services/api";
 
 type FarmTree = {
   id: string;
   month: string;
   tier: "A" | "B" | "C";
 };
-
-const mockTrees: FarmTree[] = [
-  { id: "1", month: "Jan", tier: "A" },
-  { id: "2", month: "Jan", tier: "A" },
-  { id: "3", month: "Jan", tier: "A" },
-  { id: "4", month: "Feb", tier: "B" },
-  { id: "5", month: "Mar", tier: "C" },
-  { id: "6", month: "Apr", tier: "A" },
-];
 
 const tierLabel: Record<FarmTree["tier"], string> = {
   A: "Green Pioneer",
@@ -44,18 +38,66 @@ const tierColor: Record<FarmTree["tier"], string> = {
 };
 
 export default function FarmScreen() {
+  const router = useRouter();
   const [fontsLoaded] = useFonts({
     PlayfairDisplay_700Bold,
     PlayfairDisplay_400Regular,
   });
 
-  const handleTreePress = useCallback((_tree: FarmTree) => {
+  const [farmState, setFarmState] = useState<FarmStateResult | null>(null);
+  const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    async function fetchFarm() {
+      try {
+        const result = await EcoScanAPI.getFarmState(1);
+        setFarmState(result);
+      } catch (err) {
+        console.error("Failed to fetch farm state:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    fetchFarm();
   }, []);
 
-  if (!fontsLoaded) {
-    return <View style={styles.root} />;
+  const handleTreePress = useCallback((_tree: FarmTree) => {
+    // Optional details pop-up
+  }, []);
+
+  if (!fontsLoaded || loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator color={colors.gold} size="large" />
+      </View>
+    );
   }
+
+  const saplings = farmState?.saplings || 0;
+  const treesPlantedCount = farmState?.trees_planted || 0;
+  const currentTier = farmState?.tier || "Carbon Heavy";
+
+  // Calculate stats for next tree unlock
+  const saplingsInProgress = saplings % 5;
+  const saplingsNeeded = 5 - saplingsInProgress;
+  const coinsNeeded = saplingsNeeded * 10;
+
+  // Generate list of trees dynamically based on trees_planted
+  const treesList: FarmTree[] = Array.from({ length: treesPlantedCount }).map((_, i) => {
+    // Generate different months in reverse order
+    const date = new Date();
+    date.setMonth(date.getMonth() - i);
+    const monthStr = date.toLocaleString("en-US", { month: "short" });
+
+    // Alternating visual tiers for variety
+    const visualTier: FarmTree["tier"] = i % 3 === 0 ? "A" : i % 3 === 1 ? "B" : "C";
+
+    return {
+      id: String(i + 1),
+      month: monthStr,
+      tier: visualTier,
+    };
+  });
 
   return (
     <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
@@ -63,6 +105,15 @@ export default function FarmScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {/* Navigation Header */}
+        <View style={styles.header}>
+          <TouchableOpacity style={styles.backBtn} onPress={() => router.replace("/")}>
+            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+          </TouchableOpacity>
+          <Text style={styles.headerTitle}>Virtual Farm</Text>
+          <View style={{ width: 40 }} />
+        </View>
+
         <PageHeader
           eyebrow="Your impact"
           title="Virtual farm"
@@ -71,21 +122,28 @@ export default function FarmScreen() {
 
         <View style={styles.summaryRow}>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>{mockTrees.length}</Text>
+            <Text style={styles.summaryValue}>{treesPlantedCount}</Text>
             <Text style={styles.summaryLabel}>Trees planted</Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>4</Text>
-            <Text style={styles.summaryLabel}>Months active</Text>
+            <Text style={styles.summaryValue}>{saplings}</Text>
+            <Text style={styles.summaryLabel}>Saplings grown</Text>
           </View>
           <View style={styles.summaryItem}>
-            <Text style={styles.summaryValue}>A</Text>
-            <Text style={styles.summaryLabel}>Current tier</Text>
+            <Text style={styles.summaryValue}>{farmState?.streak || 0}🔥</Text>
+            <Text style={styles.summaryLabel}>Active Streak</Text>
           </View>
         </View>
 
+        <View style={styles.tierStatusCard}>
+          <Ionicons name="ribbon-outline" size={22} color={colors.gold} />
+          <Text style={styles.tierStatusText}>
+            Current Footprint Badge: <Text style={styles.tierBold}>{currentTier}</Text>
+          </Text>
+        </View>
+
         <View style={styles.grid}>
-          {mockTrees.map((tree) => (
+          {treesList.map((tree) => (
             <TouchableOpacity
               key={tree.id}
               style={styles.treeCard}
@@ -107,12 +165,13 @@ export default function FarmScreen() {
             </TouchableOpacity>
           ))}
 
+          {/* Next tree progress status */}
           <View style={[styles.treeCard, styles.treeCardEmpty]}>
             <View style={styles.treeIconWrapEmpty}>
-              <Ionicons name="add" size={22} color={colors.textMuted} />
+              <Ionicons name="time-outline" size={22} color={colors.textMuted} />
             </View>
-            <Text style={styles.treeMonthEmpty}>Next tree</Text>
-            <Text style={styles.treeTierEmpty}>3 days of streak left</Text>
+            <Text style={styles.treeMonthEmpty}>Next Tree</Text>
+            <Text style={styles.treeTierEmpty}>{coinsNeeded} Eco Coins needed</Text>
           </View>
         </View>
       </ScrollView>
@@ -125,8 +184,34 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.bgPrimary,
   },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: colors.bgPrimary,
+  },
   scrollContent: {
     paddingBottom: 40,
+  },
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 10,
+    marginTop: 10,
+    paddingHorizontal: 20,
+  },
+  backBtn: {
+    padding: 8,
+    backgroundColor: colors.bgCard,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  headerTitle: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: "700",
   },
   summaryRow: {
     flexDirection: "row",
@@ -152,15 +237,37 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 3,
   },
+  tierStatusCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    backgroundColor: colors.bgCard,
+    marginHorizontal: 20,
+    marginTop: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+  },
+  tierStatusText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+  },
+  tierBold: {
+    color: colors.gold,
+    fontWeight: "700",
+  },
   grid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    justifyContent: "space-between",
+    justifyContent: "flex-start",
     paddingHorizontal: 20,
     paddingTop: 24,
+    gap: 12,
   },
   treeCard: {
-    flexBasis: "31%",
+    width: "31%",
     backgroundColor: colors.bgCard,
     borderRadius: 14,
     paddingVertical: 16,
@@ -168,7 +275,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 14,
+    marginBottom: 2,
   },
   treeIconWrap: {
     width: 48,

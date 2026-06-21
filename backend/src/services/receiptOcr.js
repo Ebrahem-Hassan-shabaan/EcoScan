@@ -112,7 +112,7 @@ async function callGroqVision(apiKey, modelName, systemPrompt, imageBase64, mime
 }
 
 async function extractReceiptItemsGemini(input = {}, retryDepth = 0) {
-  if (retryDepth > 3) {
+  if (retryDepth > 10) {
     throw new Error('Max API retries reached for Gemini Vision receipt scan.');
   }
 
@@ -221,8 +221,9 @@ Ensure the response contains only valid JSON. Do not include markdown code fence
   } catch (err) {
     console.error(`[Receipt OCR] Error with key ${activeKey.api_key.slice(0, 10)}...:`, err.message);
     const isQuotaError = err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit');
+    const isApiKeyError = err.message.includes('401') || err.message.includes('400') || err.message.includes('403') || err.message.toLowerCase().includes('api key') || err.message.toLowerCase().includes('invalid');
     
-    if (isQuotaError) {
+    if (isQuotaError || isApiKeyError) {
       await markLimitReached('vision', activeKey.api_key);
       return extractReceiptItemsGemini(input, retryDepth + 1);
     }

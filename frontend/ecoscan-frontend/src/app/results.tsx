@@ -1,16 +1,21 @@
-import React from "react";
+import React, { useState } from "react";
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Linking } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
-import { ProductScanResult } from "@/services/api";
+import { ProductScanResult, ReceiptScanResult } from "@/services/api";
 
 export default function ResultsScreen() {
   const router = useRouter();
   const params = useLocalSearchParams();
+  const isReceipt = params.mode === "receipt";
 
-  const scanData: ProductScanResult = params.data
-    ? JSON.parse(params.data as string)
+  // Parse product scan data or receipt scan data
+  const rawData = params.data ? JSON.parse(params.data as string) : null;
+
+  // Single Product fallback if no params provided
+  const productData: ProductScanResult = !isReceipt && rawData
+    ? rawData
     : {
         product: { id: null, name: "Sample Item", carbon_kg: 5.2, category: "meat" },
         carbon_kg: 5.2,
@@ -31,6 +36,35 @@ export default function ResultsScreen() {
         }
       };
 
+  // Receipt details fallback if no params provided
+  const receiptData: ReceiptScanResult = isReceipt && rawData
+    ? rawData
+    : {
+        mode: "mock_fallback",
+        success: true,
+        receipt: {
+          merchant_name: "Metro Market Zamalek",
+          receipt_date: new Date().toISOString().split('T')[0],
+          items: [
+            {
+              item_name: "Domty Feta Cheese 250g",
+              quantity: 1,
+              price: 35,
+              carbon_kg: 2.2,
+              category: "dairy",
+              tier: "B",
+              alternative: {
+                name: "Gebna Areesh (Local Farmer)",
+                carbon_kg: 0.8,
+                co2_savings: 1.4,
+                sponsored: false,
+                affiliate_link: ""
+              }
+            }
+          ]
+        }
+      };
+
   const getTierDetails = (tier: string) => {
     switch (tier) {
       case "A":
@@ -42,7 +76,20 @@ export default function ResultsScreen() {
     }
   };
 
-  const tierInfo = getTierDetails(scanData.tier);
+  // Calculate totals for receipt scanner
+  const receiptItems = receiptData.receipt?.items || [];
+  const totalReceiptCo2 = receiptItems.reduce((sum, item) => sum + (item.carbon_kg || 0), 0);
+  const totalReceiptPrice = receiptItems.reduce((sum, item) => sum + (item.price || 0), 0);
+
+  // Track expanded receipt items (optional details display)
+  const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({});
+
+  const toggleExpandItem = (index: number) => {
+    setExpandedItems(prev => ({
+      ...prev,
+      [index]: !prev[index]
+    }));
+  };
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -50,69 +97,175 @@ export default function ResultsScreen() {
         <TouchableOpacity style={styles.backBtn} onPress={() => router.replace("/")}>
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Carbon Scan Result</Text>
+        <Text style={styles.headerTitle}>
+          {isReceipt ? "Receipt Scan Results" : "Carbon Scan Result"}
+        </Text>
         <View style={{ width: 40 }} />
       </View>
 
-      {}
-      <View style={styles.card}>
-        <Text style={styles.productName}>{scanData.product.name}</Text>
-        <Text style={styles.categoryText}>Category: {scanData.product.category}</Text>
+      {!isReceipt ? (
+        /* ================= SINGLE PRODUCT VIEW ================= */
+        <View>
+          <View style={styles.card}>
+            <Text style={styles.productName}>{productData.product.name}</Text>
+            <Text style={styles.categoryText}>Category: {productData.product.category}</Text>
 
-        <View style={styles.carbonBadgeContainer}>
-          <Text style={styles.carbonNumber}>{scanData.carbon_kg.toFixed(1)}</Text>
-          <Text style={styles.carbonUnit}>kg CO2e</Text>
-        </View>
-
-        {}
-        <View style={[styles.tierRow, { borderColor: tierInfo.color }]}>
-          <Ionicons name={tierInfo.icon} size={24} color={tierInfo.color} />
-          <View style={{ flex: 1 }}>
-            <Text style={[styles.tierTitle, { color: tierInfo.color }]}>{tierInfo.name} (Tier {scanData.tier})</Text>
-            <Text style={styles.tierDesc}>{tierInfo.desc}</Text>
-          </View>
-        </View>
-      </View>
-
-      {}
-      <View style={styles.coachSection}>
-        <View style={styles.coachHeader}>
-          <Ionicons name="sparkles" size={20} color={colors.gold} />
-          <Text style={styles.coachTitle}>Eco Twin AI Advice</Text>
-        </View>
-        <Text style={styles.coachBody}>{scanData.eco_twin_advice.advice}</Text>
-      </View>
-
-      {}
-      {scanData.eco_twin_advice.alternatives && scanData.eco_twin_advice.alternatives.length > 0 && (
-        <View style={styles.alternativesSection}>
-          <Text style={styles.sectionTitle}>埃及 & Local Swap Recommendations</Text>
-
-          {scanData.eco_twin_advice.alternatives.map((alt, idx) => (
-            <View key={idx} style={styles.altCard}>
-              <View style={styles.altHeader}>
-                <Text style={styles.altName}>{alt.name}</Text>
-                {alt.sponsored && <Text style={styles.sponsoredBadge}>Local Partner</Text>}
-              </View>
-
-              <Text style={styles.altSavings}>🌱 Saves {alt.co2_savings.toFixed(1)} kg CO2e</Text>
-              <Text style={styles.altEquiv}>({alt.impact_equivalent})</Text>
-
-              <TouchableOpacity
-                style={styles.swapBtn}
-                onPress={() => Linking.openURL(alt.affiliate_link)}
-              >
-                <Text style={styles.swapBtnText}>Buy Egyptian Alternative</Text>
-                <Ionicons name="arrow-forward" size={14} color={colors.bgPrimary} />
-              </TouchableOpacity>
+            <View style={styles.carbonBadgeContainer}>
+              <Text style={styles.carbonNumber}>{productData.carbon_kg.toFixed(1)}</Text>
+              <Text style={styles.carbonUnit}>kg CO2e</Text>
             </View>
-          ))}
+
+            <View style={[styles.tierRow, { borderColor: getTierDetails(productData.tier).color }]}>
+              <Ionicons name={getTierDetails(productData.tier).icon as any} size={24} color={getTierDetails(productData.tier).color} />
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.tierTitle, { color: getTierDetails(productData.tier).color }]}>
+                  {getTierDetails(productData.tier).name} (Tier {productData.tier})
+                </Text>
+                <Text style={styles.tierDesc}>{getTierDetails(productData.tier).desc}</Text>
+              </View>
+            </View>
+          </View>
+
+          <View style={styles.coachSection}>
+            <View style={styles.coachHeader}>
+              <Ionicons name="sparkles" size={20} color={colors.gold} />
+              <Text style={styles.coachTitle}>Eco Twin AI Advice</Text>
+            </View>
+            <Text style={styles.coachBody}>{productData.eco_twin_advice.advice}</Text>
+          </View>
+
+          {productData.eco_twin_advice.alternatives && productData.eco_twin_advice.alternatives.length > 0 && (
+            <View style={styles.alternativesSection}>
+              <Text style={styles.sectionTitle}>埃及 & Local Swap Recommendations</Text>
+
+              {productData.eco_twin_advice.alternatives.map((alt, idx) => (
+                <View key={idx} style={styles.altCard}>
+                  <View style={styles.altHeader}>
+                    <Text style={styles.altName}>{alt.name}</Text>
+                    {alt.sponsored && <Text style={styles.sponsoredBadge}>Local Partner</Text>}
+                  </View>
+
+                  <Text style={styles.altSavings}>🌱 Saves {alt.co2_savings.toFixed(1)} kg CO2e</Text>
+                  <Text style={styles.altEquiv}>({alt.impact_equivalent})</Text>
+
+                  {alt.affiliate_link ? (
+                    <TouchableOpacity
+                      style={styles.swapBtn}
+                      onPress={() => Linking.openURL(alt.affiliate_link)}
+                    >
+                      <Text style={styles.swapBtnText}>Buy Egyptian Alternative</Text>
+                      <Ionicons name="arrow-forward" size={14} color={colors.bgPrimary} />
+                    </TouchableOpacity>
+                  ) : null}
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      ) : (
+        /* ================= RECEIPT VIEW ================= */
+        <View>
+          {/* Receipt Info Card */}
+          <View style={styles.card}>
+            <Text style={styles.merchantName}>{receiptData.receipt.merchant_name || "Supermarket"}</Text>
+            <Text style={styles.receiptDate}>Date: {receiptData.receipt.receipt_date}</Text>
+
+            <View style={styles.receiptTotalsRow}>
+              <View style={styles.totalBox}>
+                <Text style={styles.totalVal}>{totalReceiptCo2.toFixed(1)}</Text>
+                <Text style={styles.totalLbl}>Total kg CO2e</Text>
+              </View>
+              <View style={styles.totalBox}>
+                <Text style={styles.totalVal}>{receiptItems.length}</Text>
+                <Text style={styles.totalLbl}>Items Scanned</Text>
+              </View>
+              <View style={styles.totalBox}>
+                <Text style={styles.totalVal}>EGP {totalReceiptPrice}</Text>
+                <Text style={styles.totalLbl}>Total Price</Text>
+              </View>
+            </View>
+            
+            <Text style={styles.receiptLoggedDesc}>
+              🎉 Scans successfully logged! You earned {receiptItems.length * 3} Eco Coins and updated your streak.
+            </Text>
+          </View>
+
+          {/* Receipt Items Checklist */}
+          <Text style={styles.sectionTitle}>Receipt Breakdown & Swaps</Text>
+          <View style={styles.receiptListContainer}>
+            {receiptItems.map((item, idx) => {
+              const tierInfo = getTierDetails(item.tier);
+              const isExpanded = !!expandedItems[idx];
+              
+              return (
+                <View key={idx} style={styles.receiptItemCard}>
+                  {/* Main row */}
+                  <TouchableOpacity 
+                    style={styles.itemMainRow}
+                    onPress={() => toggleExpandItem(idx)}
+                    activeOpacity={0.8}
+                  >
+                    <View style={styles.itemMeta}>
+                      <Text style={styles.itemNameText}>{item.item_name}</Text>
+                      <Text style={styles.itemSubtext}>Qty: {item.quantity} | EGP {item.price}</Text>
+                    </View>
+                    <View style={styles.itemRight}>
+                      <View style={[styles.miniBadge, { backgroundColor: `${tierInfo.color}15` }]}>
+                        <Text style={[styles.miniBadgeText, { color: tierInfo.color }]}>
+                          {item.carbon_kg.toFixed(1)} kg (Tier {item.tier})
+                        </Text>
+                      </View>
+                      <Ionicons 
+                        name={isExpanded ? "chevron-up" : "chevron-down"} 
+                        size={18} 
+                        color={colors.textSecondary} 
+                      />
+                    </View>
+                  </TouchableOpacity>
+
+                  {/* Alternative swap panel (collapsible) */}
+                  {isExpanded && (
+                    <View style={styles.swapCollapsePanel}>
+                      <View style={styles.divider} />
+                      {item.alternative ? (
+                        <View style={styles.altDetailBox}>
+                          <View style={styles.altHeaderRow}>
+                            <View style={styles.leafIconBox}>
+                              <Ionicons name="leaf-outline" size={16} color={colors.tierA} />
+                            </View>
+                            <Text style={styles.altSwapTitle}>Egyptian Alternative Swap</Text>
+                          </View>
+                          
+                          <Text style={styles.altSwapName}>{item.alternative.name}</Text>
+                          <Text style={styles.altSavingText}>
+                            🌱 Saves <Text style={styles.altSaveBold}>{item.alternative.co2_savings.toFixed(1)} kg CO2e</Text>
+                          </Text>
+                          
+                          {item.alternative.affiliate_link ? (
+                            <TouchableOpacity
+                              style={styles.altLinkBtn}
+                              onPress={() => Linking.openURL(item.alternative!.affiliate_link)}
+                            >
+                              <Text style={styles.altLinkText}>Order Local Alternative</Text>
+                              <Ionicons name="cart-outline" size={14} color={colors.bgPrimary} />
+                            </TouchableOpacity>
+                          ) : null}
+                        </View>
+                      ) : (
+                        <Text style={styles.noAltText}>No local alternative needed. This item is already eco-friendly!</Text>
+                      )}
+                    </View>
+                  )}
+                </View>
+              );
+            })}
+          </View>
         </View>
       )}
 
-      {}
+      {/* Footer Actions */}
       <View style={styles.footerButtons}>
-        {scanData.tier === "C" && (
+        {(!isReceipt && productData.tier === "C") && (
           <TouchableOpacity
             style={[styles.primaryAction, { backgroundColor: colors.tierC }]}
             onPress={() => router.push("/redemption")}
@@ -148,20 +301,55 @@ const styles = StyleSheet.create({
   tierRow: { flexDirection: "row", gap: 12, alignItems: "center", borderWidth: 1, borderRadius: 12, padding: 14, backgroundColor: "rgba(255,255,255,0.02)" },
   tierTitle: { fontSize: 15, fontWeight: "700" },
   tierDesc: { color: colors.textSecondary, fontSize: 12, marginTop: 2 },
+  
   coachSection: { backgroundColor: colors.bgCard, borderRadius: 16, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 20 },
   coachHeader: { flexDirection: "row", gap: 8, alignItems: "center", marginBottom: 8 },
   coachTitle: { color: colors.gold, fontSize: 14, fontWeight: "700" },
   coachBody: { color: colors.textSecondary, fontSize: 13, lineHeight: 19 },
+  
   alternativesSection: { marginBottom: 24 },
-  sectionTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: "700", marginBottom: 12 },
+  sectionTitle: { color: colors.textPrimary, fontSize: 16, fontWeight: "700", marginBottom: 12, paddingHorizontal: 4 },
   altCard: { backgroundColor: colors.bgCardElevated, borderRadius: 12, padding: 16, borderWidth: 1, borderColor: colors.border, marginBottom: 12 },
   altHeader: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", marginBottom: 6 },
   altName: { color: colors.textPrimary, fontSize: 15, fontWeight: "700" },
   sponsoredBadge: { color: colors.bgPrimary, backgroundColor: colors.gold, fontSize: 10, fontWeight: "700", paddingHorizontal: 6, paddingVertical: 2, borderRadius: 8 },
   altSavings: { color: colors.tierA, fontSize: 13, fontWeight: "600", marginBottom: 2 },
-  altEquiv: { color: colors.textMuted, fontSize: 12, italic: true, marginBottom: 12 },
+  altEquiv: { color: colors.textMuted, fontSize: 12, fontStyle: "italic", marginBottom: 12 },
   swapBtn: { backgroundColor: colors.gold, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 10, borderRadius: 8 },
   swapBtnText: { color: colors.bgPrimary, fontWeight: "700", fontSize: 12 },
+  
+  // Receipt Specific Styling
+  merchantName: { color: colors.textPrimary, fontSize: 20, fontWeight: "700", textAlign: "center", marginBottom: 4 },
+  receiptDate: { color: colors.textMuted, fontSize: 13, marginBottom: 18 },
+  receiptTotalsRow: { flexDirection: "row", justifyContent: "space-between", width: "100%", borderTopWidth: 1, borderBottomWidth: 1, borderColor: colors.border, paddingVertical: 16, marginVertical: 8 },
+  totalBox: { flex: 1, alignItems: "center" },
+  totalVal: { fontSize: 18, fontWeight: "700", color: colors.gold },
+  totalLbl: { fontSize: 10, color: colors.textSecondary, marginTop: 4 },
+  receiptLoggedDesc: { fontSize: 12, color: colors.sageLight, textAlign: "center", lineHeight: 18, marginTop: 12, paddingHorizontal: 10, fontWeight: "600" },
+  
+  receiptListContainer: { marginBottom: 24 },
+  receiptItemCard: { backgroundColor: colors.bgCard, borderWidth: 1, borderColor: colors.border, borderRadius: 16, marginBottom: 10, overflow: "hidden" },
+  itemMainRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", padding: 14 },
+  itemMeta: { flex: 1, marginRight: 12 },
+  itemNameText: { fontSize: 14, fontWeight: "700", color: colors.textPrimary, marginBottom: 4 },
+  itemSubtext: { fontSize: 11, color: colors.textMuted },
+  itemRight: { flexDirection: "row", alignItems: "center", gap: 10 },
+  miniBadge: { paddingVertical: 4, paddingHorizontal: 8, borderRadius: 8 },
+  miniBadgeText: { fontSize: 11, fontWeight: "600" },
+  
+  swapCollapsePanel: { padding: 14, paddingTop: 0 },
+  divider: { height: 1, backgroundColor: colors.border, marginBottom: 12 },
+  altDetailBox: { backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 12 },
+  altHeaderRow: { flexDirection: "row", alignItems: "center", gap: 8, marginBottom: 8 },
+  leafIconBox: { backgroundColor: `${colors.tierA}15`, width: 24, height: 24, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  altSwapTitle: { fontSize: 12, fontWeight: "700", color: colors.textSecondary },
+  altSwapName: { fontSize: 14, fontWeight: "700", color: colors.textPrimary, marginBottom: 4 },
+  altSavingText: { fontSize: 12, color: colors.textSecondary, marginBottom: 12 },
+  altSaveBold: { color: colors.tierA, fontWeight: "700" },
+  altLinkBtn: { backgroundColor: colors.gold, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 6, paddingVertical: 8, borderRadius: 8 },
+  altLinkText: { color: colors.bgPrimary, fontSize: 12, fontWeight: "700" },
+  noAltText: { fontSize: 12, color: colors.textMuted, fontStyle: "italic", textAlign: "center" },
+
   footerButtons: { gap: 12 },
   primaryAction: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, paddingVertical: 14, borderRadius: 28 },
   actionText: { fontWeight: "700", fontSize: 14 },

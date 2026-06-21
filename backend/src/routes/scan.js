@@ -7,7 +7,8 @@ const { identifyProduct, getEcoTwinAdvice } = require('../services/ai');
 // Body: { barcode?, product_name?, image_url?, image_base64?, use_vision? }
 router.post('/', async (req, res) => {
   try {
-    const { barcode, product_name, image_url, image_base64, use_vision } = req.body || {};
+    const { barcode, product_name, image_url, use_vision } = req.body || {};
+    const image_base64 = req.body.image_base64 || req.body.image_base_64;
     let product = null;
 
     // Try barcode lookup first

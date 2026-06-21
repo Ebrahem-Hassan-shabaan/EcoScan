@@ -24,6 +24,12 @@ router.get('/state', async (req, res) => {
     const saplings = Math.floor(user.eco_coins / 10);
     const treesPlanted = Math.floor(saplings / 5); // 5 saplings = 1 tree
 
+    const challengeCountRow = await get(
+      'SELECT COUNT(1) as count FROM challenge_progress WHERE user_id = ?',
+      [userId]
+    );
+    const challengesJoined = challengeCountRow?.count || 0;
+
     res.json({
       user_id: userId,
       tier,
@@ -31,7 +37,8 @@ router.get('/state', async (req, res) => {
       trees_planted: treesPlanted,
       eco_coins: user.eco_coins,
       total_carbon_scanned: parseFloat(totalCarbon.toFixed(2)),
-      streak: user.streak
+      streak: user.streak,
+      challenges_joined: challengesJoined
     });
   } catch (err) {
     console.error(err);

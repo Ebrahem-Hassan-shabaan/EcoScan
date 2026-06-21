@@ -6,7 +6,11 @@ const { extractReceiptItems } = require('../services/receiptOcr');
 // Body: { image_url?, image_base64? }
 router.post('/receipt', async (req, res) => {
   try {
-    const result = await extractReceiptItems(req.body || {});
+    const input = {
+      ...(req.body || {}),
+      image_base64: req.body?.image_base64 || req.body?.image_base_64
+    };
+    const result = await extractReceiptItems(input);
     res.json(result);
   } catch (err) {
     console.error(err);

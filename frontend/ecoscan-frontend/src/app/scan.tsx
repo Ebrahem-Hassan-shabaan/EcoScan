@@ -1,6 +1,7 @@
 import React, { useState, useRef } from "react";
-import { StyleSheet, Text, View, TouchableOpacity, Image, ActivityIndicator } from "react-native";
+import { StyleSheet, Text, View, TouchableOpacity, Image, ActivityIndicator, Alert } from "react-native";
 import { CameraView, useCameraPermissions } from "expo-camera";
+import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
@@ -12,6 +13,7 @@ export default function ScanScreen() {
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [scanMode, setScanMode] = useState<'product' | 'receipt'>('product');
 
   const cameraRef = useRef<any>(null);
   const router = useRouter();
@@ -47,34 +49,71 @@ export default function ScanScreen() {
     }
   };
 
+  const pickImage = async () => {
+    try {
+      const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (permissionResult.granted === false) {
+        Alert.alert("Permission Required", "You need to allow library access to select a photo.");
+        return;
+      }
+
+      let result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        allowsEditing: true,
+        aspect: [1, 1],
+        quality: 0.7,
+        base64: true,
+      });
+
+      if (!result.canceled && result.assets && result.assets.length > 0) {
+        const asset = result.assets[0];
+        setPhotoUri(asset.uri);
+        setPhotoBase64(asset.base64 || null);
+      }
+    } catch (err) {
+      console.error("Gallery picker error:", err);
+    }
+  };
+
   const analyzeProduct = async () => {
     if (!photoBase64) return;
     setLoading(true);
     setErrorMsg(null);
     try {
-      const result = await EcoScanAPI.scanProductImage(photoBase64);
+      let result;
+      if (scanMode === 'product') {
+        result = await EcoScanAPI.scanProductImage(photoBase64);
+      } else {
+        result = await EcoScanAPI.scanReceiptImage(photoBase64);
+      }
 
       router.replace({
         pathname: "/results",
-        params: { data: JSON.stringify(result) }
+        params: { 
+          data: JSON.stringify(result),
+          mode: scanMode 
+        }
       });
     } catch (err: any) {
       console.error(err);
-      setErrorMsg("Failed to analyze product. Please try again.");
+      setErrorMsg(`Failed to analyze ${scanMode}. Please try again.`);
       setLoading(false);
     }
   };
 
   return (
     <View style={styles.container}>
-      {}
       {photoUri ? (
         <View style={styles.previewContainer}>
           <Image source={{ uri: photoUri }} style={styles.previewImage} />
           {loading && (
             <View style={styles.loadingOverlay}>
               <ActivityIndicator size="large" color={colors.gold} />
-              <Text style={styles.loadingText}>Analyzing Carbon Footprint with AI...</Text>
+              <Text style={styles.loadingText}>
+                {scanMode === 'product' 
+                  ? "Analyzing Carbon Footprint with AI..." 
+                  : "Scanning and Extracting Receipt Items..."}
+              </Text>
             </View>
           )}
 
@@ -95,29 +134,57 @@ export default function ScanScreen() {
           )}
         </View>
       ) : (
-                <CameraView style={styles.camera} ref={cameraRef}>
+        <CameraView style={styles.camera} ref={cameraRef}>
           <View style={styles.overlayContainer}>
             <View style={styles.headerRow}>
               <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
                 <Ionicons name="close" size={24} color="#fff" />
               </TouchableOpacity>
-              <Text style={styles.headerTitle}>Scan Product / Receipt</Text>
+              <Text style={styles.headerTitle}>EcoScan AI</Text>
               <View style={{ width: 40 }} />
             </View>
 
-            {}
+            {/* Mode Toggle Bar */}
+            <View style={styles.toggleBar}>
+              <TouchableOpacity 
+                style={[styles.toggleBtn, scanMode === 'product' && styles.toggleActive]}
+                onPress={() => setScanMode('product')}
+              >
+                <Ionicons name="barcode-outline" size={16} color={scanMode === 'product' ? colors.bgPrimary : '#fff'} />
+                <Text style={[styles.toggleText, scanMode === 'product' && styles.toggleTextActive]}>Single Product</Text>
+              </TouchableOpacity>
+              <TouchableOpacity 
+                style={[styles.toggleBtn, scanMode === 'receipt' && styles.toggleActive]}
+                onPress={() => setScanMode('receipt')}
+              >
+                <Ionicons name="receipt-outline" size={16} color={scanMode === 'receipt' ? colors.bgPrimary : '#fff'} />
+                <Text style={[styles.toggleText, scanMode === 'receipt' && styles.toggleTextActive]}>Receipt OCR</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Scanner Frame */}
             <View style={styles.scannerFrame}>
               <View style={styles.cornerTL} />
               <View style={styles.cornerTR} />
               <View style={styles.cornerBL} />
               <View style={styles.cornerBR} />
-              <Text style={styles.helperText}>Align barcode, receipt or product inside</Text>
+              <Text style={styles.helperText}>
+                {scanMode === 'product' 
+                  ? "Align barcode or product image inside" 
+                  : "Align the entire receipt inside"}
+              </Text>
             </View>
 
-            {}
+            {/* Capture Actions */}
             <View style={styles.actionContainer}>
+              <View style={{ width: 48 }} />
+              
               <TouchableOpacity style={styles.captureButton} onPress={takePicture}>
                 <View style={styles.captureInnerCircle} />
+              </TouchableOpacity>
+
+              <TouchableOpacity style={styles.galleryButton} onPress={pickImage}>
+                <Ionicons name="image-outline" size={24} color="#fff" />
               </TouchableOpacity>
             </View>
           </View>
@@ -138,15 +205,45 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20 },
   headerTitle: { color: "#fff", fontSize: 16, fontWeight: "600" },
   closeBtn: { backgroundColor: "rgba(0,0,0,0.5)", padding: 8, borderRadius: 20 },
+  toggleBar: {
+    flexDirection: "row",
+    alignSelf: "center",
+    backgroundColor: "rgba(0,0,0,0.6)",
+    borderRadius: 24,
+    padding: 4,
+    borderWidth: 1,
+    borderColor: "rgba(255,255,255,0.1)",
+    marginTop: 10,
+  },
+  toggleBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    paddingVertical: 8,
+    paddingHorizontal: 16,
+    borderRadius: 20,
+  },
+  toggleActive: {
+    backgroundColor: colors.gold,
+  },
+  toggleText: {
+    color: "#fff",
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  toggleTextActive: {
+    color: colors.bgPrimary,
+  },
   scannerFrame: { alignSelf: "center", width: 260, height: 260, justifyContent: "center", alignItems: "center", position: "relative" },
   cornerTL: { position: "absolute", top: 0, left: 0, width: 30, height: 30, borderLeftWidth: 3, borderTopWidth: 3, borderColor: colors.gold },
   cornerTR: { position: "absolute", top: 0, right: 0, width: 30, height: 30, borderRightWidth: 3, borderTopWidth: 3, borderColor: colors.gold },
   cornerBL: { position: "absolute", bottom: 0, left: 0, width: 30, height: 30, borderLeftWidth: 3, borderBottomWidth: 3, borderColor: colors.gold },
   cornerBR: { position: "absolute", bottom: 0, right: 0, width: 30, height: 30, borderRightWidth: 3, borderBottomWidth: 3, borderColor: colors.gold },
-  helperText: { color: "#fff", position: "absolute", bottom: -40, fontSize: 13, backgroundColor: "rgba(0,0,0,0.6)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, overflow: "hidden" },
-  actionContainer: { alignItems: "center", marginBottom: 20 },
+  helperText: { color: "#fff", position: "absolute", bottom: -40, fontSize: 13, backgroundColor: "rgba(0,0,0,0.6)", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 12, overflow: "hidden", textAlign: "center", width: 220 },
+  actionContainer: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 30, marginBottom: 20 },
   captureButton: { width: 74, height: 74, borderRadius: 37, borderWidth: 4, borderColor: "#fff", justifyContent: "center", alignItems: "center" },
   captureInnerCircle: { width: 58, height: 58, borderRadius: 29, backgroundColor: colors.gold },
+  galleryButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
   previewContainer: { flex: 1, position: "relative" },
   previewImage: { width: "100%", height: "100%", resizeMode: "cover" },
   loadingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(13,31,23,0.85)", justifyContent: "center", alignItems: "center", padding: 24 },
