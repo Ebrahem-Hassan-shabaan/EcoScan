@@ -117,6 +117,37 @@ async function seed() {
     }
   }
 
+  // Seed Groq API keys
+  console.log('Seeding Groq API keys...');
+  const visionKeys = [
+    { key: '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', provider: 'groq', model: 'llama-3.2-11b-vision-preview' },
+    { key: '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', provider: 'groq', model: 'llama-3.2-11b-vision-preview' },
+    { key: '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', provider: 'groq', model: 'llama-3.2-11b-vision-preview' },
+    { key: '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', provider: 'groq', model: 'llama-3.2-11b-vision-preview' },
+    { key: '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', provider: 'groq', model: 'llama-3.2-11b-vision-preview' }
+  ];
+
+  const reasoningKeys = [
+    { key: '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', provider: 'groq', model: 'llama-3.3-70b-versatile' },
+    { key: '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', provider: 'groq', model: 'llama-3.3-70b-versatile' },
+    { key: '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', provider: 'groq', model: 'llama-3.3-70b-versatile' },
+    { key: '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', provider: 'groq', model: 'llama-3.3-70b-versatile' }
+  ];
+
+  for (const item of visionKeys) {
+    const existing = await get('SELECT 1 FROM vision_apis WHERE api_key = ?', [item.key]);
+    if (!existing) {
+      await run('INSERT INTO vision_apis (api_key, provider, model_name) VALUES (?, ?, ?)', [item.key, item.provider, item.model]);
+    }
+  }
+
+  for (const item of reasoningKeys) {
+    const existing = await get('SELECT 1 FROM reasoning_apis WHERE api_key = ?', [item.key]);
+    if (!existing) {
+      await run('INSERT INTO reasoning_apis (api_key, provider, model_name) VALUES (?, ?, ?)', [item.key, item.provider, item.model]);
+    }
+  }
+
   console.log('Seeding complete.');
 }
 
