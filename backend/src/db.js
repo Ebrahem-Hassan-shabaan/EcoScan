@@ -85,6 +85,28 @@ async function init() {
     FOREIGN KEY(user_id) REFERENCES users(id),
     FOREIGN KEY(challenge_id) REFERENCES challenges(id)
   );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS vision_apis (
+    id INTEGER PRIMARY KEY,
+    api_key TEXT UNIQUE NOT NULL,
+    provider TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    daily_limit INTEGER DEFAULT 1000,
+    usage_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'ready to work',
+    last_limit_reached TEXT
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS reasoning_apis (
+    id INTEGER PRIMARY KEY,
+    api_key TEXT UNIQUE NOT NULL,
+    provider TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    daily_limit INTEGER DEFAULT 1000,
+    usage_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'ready to work',
+    last_limit_reached TEXT
+  );`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

@@ -2,6 +2,7 @@ const fs = require('fs');
 const http = require('http');
 const https = require('https');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { getApiKey, incrementUsage, markLimitReached } = require('./api_rotator');
 
 const mockProducts = [
   { name: 'Lentil Soup', carbon_kg: 0.9, category: 'legume' },
@@ -21,7 +22,6 @@ function getGeminiModel() {
   if (!apiKey) {
     throw new Error('Missing GEMINI_API_KEY');
   }
-
   const genAI = new GoogleGenerativeAI(apiKey);
   return genAI.getGenerativeModel({
     model: process.env.GEMINI_MODEL || 'gemini-1.5-flash'
@@ -70,7 +70,6 @@ async function loadImageBuffer(imageInput) {
       return { buffer: await fs.promises.readFile(imageInput), mimeType: 'image/jpeg' };
     }
 
-    // If the caller passed a raw base64 string, treat it as such.
     if (/^[A-Za-z0-9+/=\r\n]+$/.test(imageInput)) {
       return { buffer: Buffer.from(imageInput, 'base64'), mimeType: 'image/jpeg' };
     }
@@ -108,15 +107,86 @@ function getFallbackProduct() {
   };
 }
 
-async function identifyProduct(imageInput) {
+async function callGroqChat(apiKey, modelName, systemPrompt, userPrompt) {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt }
+      ],
+      temperature: 0.2
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Groq API returned status ${response.status}: ${await response.text()}`);
+  }
+
+  const result = await response.json();
+  return result.choices[0].message.content;
+}
+
+async function callGroqVision(apiKey, modelName, systemPrompt, imageBase64, mimeType) {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: systemPrompt },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:${mimeType};base64,${imageBase64}`
+              }
+            }
+          ]
+        }
+      ],
+      temperature: 0.1
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Groq Vision API returned status ${response.status}: ${await response.text()}`);
+  }
+
+  const result = await response.json();
+  return result.choices[0].message.content;
+}
+
+async function identifyProduct(imageInput, retryDepth = 0) {
+  if (retryDepth > 3) {
+    console.error('[Vision API] Max API retries reached. Falling back to mock data.');
+    return getFallbackProduct();
+  }
+
+  const activeKey = await getApiKey('vision');
+  if (!activeKey) {
+    console.warn('[Vision API] No active API keys found. Using mock data.');
+    return getFallbackProduct();
+  }
+
   try {
     const imageData = await loadImageBuffer(imageInput);
     if (!imageData) {
       return getFallbackProduct();
     }
     const { buffer: imageBuffer, mimeType } = imageData;
+    const base64Image = imageBuffer.toString('base64');
 
-    const model = getGeminiModel();
     const prompt = `
 You are identifying a product from an image for a carbon footprint app.
 Return only valid JSON with exactly these fields:
@@ -136,22 +206,34 @@ Rules:
 - Do not include markdown, code fences, or extra text
 `;
 
-    const result = await model.generateContent([
-      prompt,
-      {
-        inlineData: {
-          mimeType,
-          data: imageBuffer.toString('base64')
+    let textResult;
+    if (activeKey.provider === 'groq') {
+      console.log(`[Vision API] Requesting Groq Vision using key ${activeKey.api_key.slice(0, 10)}...`);
+      textResult = await callGroqVision(activeKey.api_key, activeKey.model_name, prompt, base64Image, mimeType);
+    } else {
+      console.log(`[Vision API] Requesting Gemini Vision using key ${activeKey.api_key.slice(0, 10)}...`);
+      const genAI = new GoogleGenerativeAI(activeKey.api_key);
+      const model = genAI.getGenerativeModel({ model: activeKey.model_name });
+      const result = await model.generateContent([
+        prompt,
+        {
+          inlineData: {
+            mimeType,
+            data: base64Image
+          }
         }
-      }
-    ]);
+      ]);
+      textResult = result.response.text();
+    }
 
-    const text = result.response.text();
-    const parsed = extractJson(text);
+    const parsed = extractJson(textResult);
 
     if (!parsed || typeof parsed.product_name !== 'string') {
       return getFallbackProduct();
     }
+
+    // Success! Record usage
+    await incrementUsage('vision', activeKey.api_key);
 
     return {
       success: true,
@@ -159,17 +241,23 @@ Rules:
       carbon_kg: Number(parsed.carbon_kg) || 2.5,
       category: parsed.category || 'unknown',
       confidence: Number(parsed.confidence) || 0.7,
-      fallback: 'gemini'
+      fallback: 'api'
     };
   } catch (err) {
-    console.error('Vision API error:', err);
+    console.error(`[Vision API] Error with key ${activeKey.api_key.slice(0, 10)}...:`, err.message);
+    const isQuotaError = err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit');
+    
+    if (isQuotaError) {
+      await markLimitReached('vision', activeKey.api_key);
+      // Retry recursively with the next key
+      return identifyProduct(imageInput, retryDepth + 1);
+    }
     return getFallbackProduct();
   }
 }
 
-async function structuredProductIdentify(imageInput, schema = null) {
+async function structuredProductIdentify(imageInput) {
   const result = await identifyProduct(imageInput);
-
   return {
     structured_result: {
       product: {
@@ -179,14 +267,23 @@ async function structuredProductIdentify(imageInput, schema = null) {
         confidence_score: result.confidence || 0.7
       },
       tier: result.carbon_kg <= 1 ? 'A' : result.carbon_kg <= 4 ? 'B' : 'C',
-      source: result.fallback === 'gemini' ? 'gemini' : 'mock'
+      source: result.fallback === 'api' ? 'api' : 'mock'
     }
   };
 }
 
-async function getEcoTwinAdvice(productName, carbonKg, category) {
+async function getEcoTwinAdvice(productName, carbonKg, category, retryDepth = 0) {
+  if (retryDepth > 3) {
+    throw new Error('Max API retries reached for Eco Twin advice.');
+  }
+
+  let activeKey = null;
   try {
-    const model = getGeminiModel();
+    activeKey = await getApiKey('reasoning');
+    if (!activeKey) {
+      throw new Error('No active reasoning keys found.');
+    }
+
     const prompt = `
 You are the Eco Twin coach for an eco-friendly carbon footprint app. Your job is to suggest sustainable, hyper-localized alternative products for Egypt and the Arab world, and provide a short, encouraging coaching advice.
 
@@ -224,19 +321,40 @@ Rules:
 7. "advice" should be a short personalized message (1-2 sentences) in a friendly coaching tone, containing Egyptian/Arab cultural touchpoints if appropriate (e.g., mentioning Cairo, local supermarkets, or saving the local environment).
 8. Return ONLY valid JSON. No markdown formatting, code block fences, or extra text.
 `;
+    let textResult;
+    if (activeKey.provider === 'groq') {
+      console.log(`[Reasoning API] Requesting Groq Chat using key ${activeKey.api_key.slice(0, 10)}...`);
+      textResult = await callGroqChat(activeKey.api_key, activeKey.model_name, "You are the Eco Twin coach for EcoScan.", prompt);
+    } else {
+      console.log(`[Reasoning API] Requesting Gemini Chat using key ${activeKey.api_key.slice(0, 10)}...`);
+      const genAI = new GoogleGenerativeAI(activeKey.api_key);
+      const model = genAI.getGenerativeModel({ model: activeKey.model_name });
+      const result = await model.generateContent([prompt]);
+      textResult = result.response.text();
+    }
 
-    const result = await model.generateContent([prompt]);
-    const text = result.response.text();
-    const parsed = extractJson(text);
+    const parsed = extractJson(textResult);
 
     if (!parsed || !parsed.advice || !Array.isArray(parsed.alternatives)) {
-      throw new Error('Invalid JSON response format from Gemini');
+      throw new Error('Invalid JSON response format from AI service');
     }
+
+    // Success! Record usage
+    await incrementUsage('reasoning', activeKey.api_key);
 
     return parsed;
   } catch (err) {
-    console.error('Error generating Eco Twin advice:', err);
-    // Return a structured default fallback
+    const keyMsg = activeKey ? `key ${activeKey.api_key.slice(0, 10)}...` : 'unknown key';
+    console.error(`[Reasoning API] Error with ${keyMsg}:`, err.message);
+    const isQuotaError = activeKey && (err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit'));
+    
+    if (isQuotaError) {
+      await markLimitReached('reasoning', activeKey.api_key);
+      // Retry recursively with the next key
+      return getEcoTwinAdvice(productName, carbonKg, category, retryDepth + 1);
+    }
+    
+    // Default fallback advice if error is not quota-related
     const mockAlt = category === 'meat' ? { name: 'Local Egyptian Lentils', carbon_kg: 0.9 } : { name: 'Local Organic Dates', carbon_kg: 0.8 };
     const savings = Math.max(0.1, carbonKg - mockAlt.carbon_kg);
     return {
@@ -256,9 +374,18 @@ Rules:
   }
 }
 
-async function getHistoryCoachAdvice(scans) {
+async function getHistoryCoachAdvice(scans, retryDepth = 0) {
+  if (retryDepth > 3) {
+    throw new Error('Max API retries reached for history coach advice.');
+  }
+
+  let activeKey = null;
   try {
-    const model = getGeminiModel();
+    activeKey = await getApiKey('reasoning');
+    if (!activeKey) {
+      throw new Error('No active reasoning keys found.');
+    }
+
     const scanSummary = scans.map(s => `- Product: "${s.name}", Category: "${s.category || 'unknown'}", Carbon: ${s.carbon_kg} kg CO2e, Date: ${s.created_at}`).join('\n');
     const prompt = `
 You are the Eco Twin coach for EcoScan, a carbon footprint tracking app in Egypt. Review the user's recent scan history:
@@ -277,18 +404,38 @@ Rules:
 3. "savings_achievement": A friendly encouraging statement highlighting their positive contribution.
 4. Return ONLY valid JSON. No markdown code fences.
 `;
+    let textResult;
+    if (activeKey.provider === 'groq') {
+      console.log(`[Coach API] Requesting Groq Chat using key ${activeKey.api_key.slice(0, 10)}...`);
+      textResult = await callGroqChat(activeKey.api_key, activeKey.model_name, "You are the Eco Twin coach for EcoScan in Egypt.", prompt);
+    } else {
+      console.log(`[Coach API] Requesting Gemini Chat using key ${activeKey.api_key.slice(0, 10)}...`);
+      const genAI = new GoogleGenerativeAI(activeKey.api_key);
+      const model = genAI.getGenerativeModel({ model: activeKey.model_name });
+      const result = await model.generateContent([prompt]);
+      textResult = result.response.text();
+    }
 
-    const result = await model.generateContent([prompt]);
-    const text = result.response.text();
-    const parsed = extractJson(text);
+    const parsed = extractJson(textResult);
 
     if (!parsed || !parsed.summary || !parsed.weekly_tip || !parsed.savings_achievement) {
-      throw new Error('Invalid JSON response format from Gemini');
+      throw new Error('Invalid JSON response format from AI service');
     }
+
+    // Success! Record usage
+    await incrementUsage('reasoning', activeKey.api_key);
 
     return parsed;
   } catch (err) {
-    console.error('Error generating history coach advice:', err);
+    const keyMsg = activeKey ? `key ${activeKey.api_key.slice(0, 10)}...` : 'unknown key';
+    console.error(`[Coach API] Error with ${keyMsg}:`, err.message);
+    const isQuotaError = activeKey && (err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit'));
+    
+    if (isQuotaError) {
+      await markLimitReached('reasoning', activeKey.api_key);
+      return getHistoryCoachAdvice(scans, retryDepth + 1);
+    }
+    
     return {
       summary: "You are doing great tracking your footprint. Keep scanning to understand your impact better.",
       weekly_tip: "Try swapping imported dairy for local Egyptian brands like Domty or Juhayna on your next supermarket trip.",
