@@ -3,11 +3,8 @@
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-<<<<<<< HEAD
     "@expo/metro-runtime": "~56.0.15",
-=======
     "@expo-google-fonts/playfair-display": "^0.4.2",
->>>>>>> 80dbef8 (creating the home page and the main styling)
     "@expo/ui": "~56.0.18",
     "@expo/vector-icons": "^15.0.2",
     "expo": "~56.0.12",
