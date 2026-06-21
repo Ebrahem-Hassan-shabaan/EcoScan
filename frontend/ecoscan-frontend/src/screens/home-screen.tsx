@@ -1,10 +1,11 @@
-import { useRef } from "react";
+import { useRef, useEffect, useState } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  ActivityIndicator,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
@@ -12,10 +13,9 @@ import { colors } from "@/theme/colors";
 import TopNav from "@/components/top-nav";
 import HeroIllustration from "@/components/hero-illustration";
 import AnchorCard from "@/components/anchor-card";
+import { useRouter } from "expo-router";
+import { EcoScanAPI, UserStats } from "@/services/api";
 
-// ---- Trust/stat band — mirrors the "256k+ / 98% / 308+ / 20+" row from
-// the Botanic reference. Mock numbers for now; swap for real backend
-// totals once the Integration task is in.
 const trustStats = [
   { value: "2s", label: "Scan to score" },
   { value: "200+", label: "Products tracked" },
@@ -23,8 +23,6 @@ const trustStats = [
   { value: "MENA", label: "Built local-first" },
 ];
 
-// ---- The three "core feature" highlights, condensed from the project
-// documentation's feature list for the hero-adjacent intro section.
 const coreFeatures = [
   {
     icon: "camera" as const,
@@ -46,8 +44,6 @@ const coreFeatures = [
   },
 ];
 
-// ---- Anchors to the rest of the app. These point at real routes once
-// each page exists under src/app — for now onPress is a no-op placeholder.
 const anchors = [
   {
     icon: "camera" as const,
@@ -74,12 +70,47 @@ const anchors = [
 
 export default function HomeScreen() {
   const scrollRef = useRef<ScrollView>(null);
+  const router = useRouter();
+
+  const [userStats, setUserStats] = useState<UserStats | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    async function loadData() {
+      try {
+        const data = await EcoScanAPI.getUserStats(1);
+        if (data && data.user) {
+          setUserStats(data.user);
+        }
+      } catch (err) {
+        // حلينا المشكلة هنا: إذا حدث خطأ، نطبعه فقط ولا نجعل التطبيق يعلق في حالة التحميل
+        console.log("Backend user not found yet, using default local values:", err);
+      } finally {
+        setLoading(false);
+      }
+    }
+    loadData();
+  }, []);
 
   const handleNavigate = (section: string) => {
-    // Placeholder until real routes exist — swap for router.push('/scan') etc.
-    // For now this just scrolls back to top on any nav tap.
-    scrollRef.current?.scrollTo({ y: 0, animated: true });
+    const sec = section.toLowerCase();
+    if (sec === "scan" || sec === "snap and know" || sec === "scan something") {
+      router.push("/scan");
+    } else if (sec === "carbon passport" || sec === "passport") {
+      router.push("/passport");
+    } else if (sec === "virtual farm" || sec === "redemption" || sec === "leaf") {
+      router.push("/redemption");
+    } else {
+      scrollRef.current?.scrollTo({ y: 0, animated: true });
+    }
   };
+
+  const liveStats = [
+    { value: userStats ? `${userStats.streak}🔥` : "0🔥", label: "Active Streak" },
+    { value: userStats ? `${userStats.eco_coins}` : "0", label: "Eco Coins" },
+    { value: "200+", label: "Products Tracked" },
+    { value: "MENA", label: "Local-First" },
+  ];
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
@@ -107,28 +138,38 @@ export default function HomeScreen() {
           <HeroIllustration />
 
           <View style={styles.heroButtons}>
-            <TouchableOpacity style={styles.primaryButton} activeOpacity={0.85}>
+            <TouchableOpacity 
+              style={styles.primaryButton} 
+              activeOpacity={0.85}
+              onPress={() => handleNavigate("scan")}
+            >
               <Ionicons name="camera" size={16} color={colors.bgPrimary} />
               <Text style={styles.primaryButtonText}>Scan something</Text>
             </TouchableOpacity>
+            
             <TouchableOpacity
               style={styles.secondaryButton}
               activeOpacity={0.85}
+              onPress={() => handleNavigate("carbon passport")}
             >
-              <Ionicons name="play" size={14} color={colors.textPrimary} />
-              <Text style={styles.secondaryButtonText}>How it works</Text>
+              <Ionicons name="document-text" size={14} color={colors.textPrimary} />
+              <Text style={styles.secondaryButtonText}>View Passport</Text>
             </TouchableOpacity>
           </View>
         </View>
 
         {/* Trust / stat band */}
         <View style={styles.statsBand}>
-          {trustStats.map((stat) => (
-            <View key={stat.label} style={styles.statItem}>
-              <Text style={styles.statValue}>{stat.value}</Text>
-              <Text style={styles.statLabel}>{stat.label}</Text>
-            </View>
-          ))}
+          {loading ? (
+            <ActivityIndicator color={colors.gold} size="small" />
+          ) : (
+            liveStats.map((stat) => (
+              <View key={stat.label} style={styles.statItem}>
+                <Text style={styles.statValue}>{stat.value}</Text>
+                <Text style={styles.statLabel}>{stat.label}</Text>
+              </View>
+            ))
+          )}
         </View>
 
         {/* What EcoScan does */}
@@ -141,7 +182,7 @@ export default function HomeScreen() {
             Most people have no idea that a kilo of beef produces roughly 30
             times the emissions of lentils. EcoScan closes that gap with one
             photo, then turns sustainable choices into a daily habit through
-            streaks, squads, and real tree planting, not just a number on a
+            strekes, squads, and real tree planting, not just a number on a
             screen.
           </Text>
 

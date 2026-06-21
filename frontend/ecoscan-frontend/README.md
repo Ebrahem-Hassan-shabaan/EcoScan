@@ -1,56 +1,71 @@
-# Welcome to your Expo app 👋
+# 📱 EcoScan - React Native / Expo Frontend App
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+This is the mobile application workspace for EcoScan, built with React Native, Expo, and TypeScript. It features a modern dark-forest aesthetic, localized sustainability metrics, and dynamic AI-powered scanning.
 
-## Get started
+---
 
-1. Install dependencies
+## 👥 Developers
+* **[Your Name]** — Lead Frontend Architect (Camera Integration, API Wiring, Navigation)
+* **Basant** — Lead Backend Developer (Express Server, SQLite Database, AI Gemini Services)
 
+---
+
+## ✨ Features Implemented (Lane B)
+
+We have fully built and tested the frontend flow for **Lane B**:
+1. **App Layout & Router (`src/app/` & `src/components/app-tabs.tsx`)**: Responsive file-based routing with custom native navigation bars.
+2. **Dashboard (`src/screens/home-screen.tsx`)**: Integrates real-time streak flames and eco-coin metrics fetched directly from the Node.js API, dynamically replacing static data.
+3. **Scanner Core (`src/app/scan.tsx`)**: Requests camera permissions, manages the camera viewfinder with a scanning frame overlay, and implements a capture/confirm screen. On approval, it encodes the photo into a Base64 string and posts it to the backend.
+4. **Results Display (`src/app/results.tsx`)**: Color-codes products into **Tier A (Green)**, **Tier B (Yellow)**, or **Tier C (Red)**. It displays the Eco Twin Coach suggestions with local Egyptian swap alternatives (like *Domty*, *Juhayna*, fava beans, etc.) and lists carbon savings equivalent toCairo microbus drives.
+5. **Carbon Passport (`src/app/passport.tsx`)**: A premium Wrapped-style view displaying user summaries, weekly challenges, and personalized historical insights from the coach.
+6. **Redemption & Certificate (`src/app/redemption.tsx`)**: Form for spending eco-coins (25 coins = 1 tree) to plant a tree via the *Green Future Egypt* initiative. Successfully doing so generates an interactive digital certificate displaying GPS coordinates and a satellite maps button.
+
+---
+
+## 🚀 Getting Started
+
+Follow these steps to run the frontend application on your local device or emulator.
+
+### 📋 Prerequisites
+Make sure you have **Node.js (v16+)** installed. You will also need a physical mobile phone with **Expo Go** installed (available on Google Play Store and iOS App Store) or a mobile emulator set up on your machine (Android Studio or Xcode).
+
+### ⚙️ Step-by-Step Setup
+
+1. **Navigate to the frontend folder**:
+   ```bash
+   cd frontend/ecoscan-frontend
+   ```
+
+2. **Install project dependencies**:
    ```bash
    npm install
    ```
 
-2. Start the app
+3. **Install Expo Camera package**:
+   ```bash
+   npx expo install expo-camera
+   ```
 
+4. **Configure Local Host IP**:
+   Open `src/services/api.ts` and set the `LOCAL_HOST_IP` variable to your computer's local IP address (e.g. `192.168.1.142`). This is required so your mobile device can reach the backend server running on your computer.
+   ```typescript
+   const LOCAL_HOST_IP = "192.168.1.142"; // Change this to your local IP address
+   ```
+
+5. **Start the Expo server**:
    ```bash
    npx expo start
    ```
 
-In the output, you'll find options to open the app in a
+---
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
+## 📱 How to Run the App
 
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+When you run `npx expo start`, you will see a QR code in the terminal.
 
-## Get a fresh project
+* **On Android (Physical Device)**: Open the **Expo Go** app and tap "Scan QR Code". Scan the QR code in the terminal.
+* **On iOS (Physical Device)**: Open your default Camera app, point it at the QR code, and click the pop-up link to open it in **Expo Go**.
+* **On Android Emulator**: Ensure your emulator is open, then press `a` in the terminal.
+* **On iOS Simulator**: Ensure your simulator is open, then press `i` in the terminal.
 
-When you're ready, run:
-
-```bash
-npm run reset-project
-```
-
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
-
-### Other setup steps
-
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
-
-## Learn more
-
-To learn more about developing your project with Expo, look at the following resources:
-
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+*Note: Ensure both your computer and your phone are connected to the exact same Wi-Fi network for the API requests to work properly.*
