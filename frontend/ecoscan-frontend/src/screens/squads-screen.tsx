@@ -249,8 +249,8 @@ export default function SquadsScreen() {
             {/* Log Action Button */}
             <TouchableOpacity
               style={[
-                styles.actionBtn,
-                challengeProgress.completed && styles.actionBtnDisabled
+                styles.challengeActionBtn,
+                challengeProgress.completed && styles.challengeActionBtnDisabled
               ]}
               disabled={challengeProgress.completed || actionLoading}
               onPress={handleLogChallengeAction}
@@ -266,7 +266,7 @@ export default function SquadsScreen() {
                     color={challengeProgress.completed ? colors.tierA : colors.bgPrimary} 
                     style={{ marginRight: 6 }}
                   />
-                  <Text style={[styles.actionBtnText, challengeProgress.completed && { color: colors.tierA }]}>
+                  <Text style={[styles.challengeActionBtnText, challengeProgress.completed && { color: colors.tierA }]}>
                     {challengeProgress.completed ? "Challenge Completed" : "Log Challenge Action (+1)"}
                   </Text>
                 </>
@@ -559,7 +559,7 @@ const styles = StyleSheet.create({
     height: "100%",
     borderRadius: 3,
   },
-  actionBtn: {
+  challengeActionBtn: {
     backgroundColor: colors.gold,
     borderRadius: 12,
     paddingVertical: 10,
@@ -567,12 +567,12 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     flexDirection: "row",
   },
-  actionBtnDisabled: {
+  challengeActionBtnDisabled: {
     backgroundColor: "rgba(127, 176, 105, 0.15)",
     borderWidth: 1,
     borderColor: "rgba(127, 176, 105, 0.25)",
   },
-  actionBtnText: {
+  challengeActionBtnText: {
     fontSize: 12,
     fontWeight: "700",
     color: colors.bgPrimary,

@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { get, run } = require('../db');
+const { get, all, run } = require('../db');
 
 // GET /api/farm/state?userId=1
 // Returns user's farm: saplings, trees planted, tier
@@ -22,7 +22,9 @@ router.get('/state', async (req, res) => {
 
     // Saplings earned (1 per 10 eco coins)
     const saplings = Math.floor(user.eco_coins / 10);
-    const treesPlanted = Math.floor(saplings / 5); // 5 saplings = 1 tree
+
+    // Fetch planted trees from database
+    const trees = await all('SELECT * FROM planted_trees WHERE user_id = ? ORDER BY planted_at DESC', [userId]);
 
     const challengeCountRow = await get(
       'SELECT COUNT(1) as count FROM challenge_progress WHERE user_id = ?',
@@ -34,11 +36,12 @@ router.get('/state', async (req, res) => {
       user_id: userId,
       tier,
       saplings,
-      trees_planted: treesPlanted,
+      trees_planted: trees.length,
       eco_coins: user.eco_coins,
       total_carbon_scanned: parseFloat(totalCarbon.toFixed(2)),
       streak: user.streak,
-      challenges_joined: challengesJoined
+      challenges_joined: challengesJoined,
+      trees: trees
     });
   } catch (err) {
     console.error(err);
@@ -64,15 +67,28 @@ router.post('/plant', async (req, res) => {
 
     await run('UPDATE users SET eco_coins = eco_coins - ? WHERE id = ?', [coinsDeducted, userId]);
 
-    // Generate mock GPS coordinate for tree planting
-    const lat = 30.0444 + (Math.random() * 0.1 - 0.05); // Cairo area
-    const lng = 31.2357 + (Math.random() * 0.1 - 0.05);
+    const treeTypes = ['Acacia Tree', 'Olive Tree', 'Pomegranate Tree'];
+    const charities = ['Green Future Egypt', 'Sinai Reforestation', 'Nile Delta Greening'];
+    
+    const lat = (30.0444 + (Math.random() * 0.1 - 0.05)).toFixed(4);
+    const lng = (31.2357 + (Math.random() * 0.1 - 0.05)).toFixed(4);
+    const certId = `CERT-${userId}-${Date.now()}`;
+    const type = treeTypes[Math.floor(Math.random() * treeTypes.length)];
+    const charity = charities[Math.floor(Math.random() * charities.length)];
+    const todayStr = new Date().toISOString().slice(0, 10);
+
+    // Record the newly planted tree in DB
+    await run(
+      `INSERT INTO planted_trees (user_id, tree_type, growth_coins, growth_stage, coordinate_lat, coordinate_lng, charity_partner, certificate_id, planted_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [userId, type, 50, 'sapling', lat, lng, charity, certId, todayStr]
+    );
 
     res.json({
       trees_planted: treesAwarded,
-      coordinates: { lat: lat.toFixed(4), lng: lng.toFixed(4) },
-      certificate_id: `CERT-${userId}-${Date.now()}`,
-      charity: 'Green Future Egypt',
+      coordinates: { lat, lng },
+      certificate_id: certId,
+      charity: charity,
       trees_still_growing: treesAwarded
     });
   } catch (err) {

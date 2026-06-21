@@ -68,6 +68,19 @@ export interface DonationResult {
   remaining_eco_coins: number;
 }
 
+export interface PlantedTree {
+  id: number;
+  user_id: number;
+  tree_type: string;
+  growth_coins: number;
+  growth_stage: "sapling" | "young" | "mature";
+  coordinate_lat: string;
+  coordinate_lng: string;
+  charity_partner: string;
+  certificate_id: string;
+  planted_at: string;
+}
+
 export interface FarmStateResult {
   user_id: number;
   tier: string;
@@ -77,6 +90,7 @@ export interface FarmStateResult {
   total_carbon_scanned: number;
   streak: number;
   challenges_joined: number;
+  trees: PlantedTree[];
 }
 
 export interface PlantTreeResult {

@@ -124,6 +124,20 @@ async function init() {
     FOREIGN KEY(user_id) REFERENCES users(id),
     UNIQUE(squad_id, user_id)
   );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS planted_trees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    tree_type TEXT NOT NULL,
+    growth_coins INTEGER DEFAULT 0,
+    growth_stage TEXT DEFAULT 'sapling',
+    coordinate_lat TEXT NOT NULL,
+    coordinate_lng TEXT NOT NULL,
+    charity_partner TEXT NOT NULL,
+    certificate_id TEXT NOT NULL,
+    planted_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

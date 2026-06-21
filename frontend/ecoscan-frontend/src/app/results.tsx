@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Linking } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
-import { colors } from "@/theme/colors";
+import { colors, fonts } from "@/theme/colors";
 import { ProductScanResult, ReceiptScanResult } from "@/services/api";
 
 export default function ResultsScreen() {
@@ -83,6 +83,11 @@ export default function ResultsScreen() {
 
   // Track expanded receipt items (optional details display)
   const [expandedItems, setExpandedItems] = useState<Record<number, boolean>>({});
+  const [showCelebration, setShowCelebration] = useState(true);
+
+  const awardedCoins = isReceipt
+    ? receiptItems.reduce((sum, item) => sum + (1 + Math.floor(Math.min(5, item.carbon_kg || 2.5))), 0)
+    : (1 + Math.floor(Math.min(5, productData.carbon_kg)));
 
   const toggleExpandItem = (index: number) => {
     setExpandedItems(prev => ({
@@ -92,7 +97,8 @@ export default function ResultsScreen() {
   };
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <View style={{ flex: 1 }}>
+      <ScrollView style={styles.container} contentContainerStyle={styles.content}>
       <View style={styles.header}>
         <TouchableOpacity style={styles.backBtn} onPress={() => router.replace("/")}>
           <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
@@ -283,7 +289,48 @@ export default function ResultsScreen() {
         </TouchableOpacity>
       </View>
     </ScrollView>
-  );
+
+    {/* Celebration Overlay Modal */}
+    {showCelebration && (
+      <View style={styles.celebrationOverlay}>
+        <View style={styles.celebrationCard}>
+          {/* Dynamic floating leaves decoration */}
+          <Ionicons name="leaf" size={24} color={colors.tierA} style={[styles.floatingLeaf, { top: 40, left: 30 }]} />
+          <Ionicons name="leaf" size={16} color={colors.gold} style={[styles.floatingLeaf, { top: 80, right: 40 }]} />
+          <Ionicons name="leaf" size={20} color={colors.tierA} style={[styles.floatingLeaf, { bottom: 120, left: 50 }]} />
+          <Ionicons name="leaf" size={18} color={colors.gold} style={[styles.floatingLeaf, { bottom: 60, right: 30 }]} />
+
+          <View style={styles.checkmarkCircle}>
+            <Ionicons name="checkmark-circle" size={80} color={colors.tierA} />
+          </View>
+
+          <Text style={styles.celebrationTitle}>Emissions Logged!</Text>
+          
+          <View style={styles.coinsAwardedBadge}>
+            <Ionicons name="leaf" size={20} color={colors.gold} style={{ marginRight: 6 }} />
+            <Text style={styles.coinsAwardedText}>+{awardedCoins} Eco Coins</Text>
+          </View>
+
+          <Text style={styles.celebrationSub}>
+            {isReceipt 
+              ? `Successfully logged ${receiptItems.length} items to Egypt's Green Initiative.`
+              : `Logged to your dynamic carbon passport under Demo User.`
+            }
+          </Text>
+
+          <TouchableOpacity 
+            style={styles.claimBtn}
+            onPress={() => setShowCelebration(false)}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.claimBtnText}>Claim Reward</Text>
+            <Ionicons name="arrow-forward" size={16} color={colors.bgPrimary} />
+          </TouchableOpacity>
+        </View>
+      </View>
+    )}
+  </View>
+);
 }
 
 const styles = StyleSheet.create({
@@ -354,5 +401,88 @@ const styles = StyleSheet.create({
   primaryAction: { flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8, paddingVertical: 14, borderRadius: 28 },
   actionText: { fontWeight: "700", fontSize: 14 },
   secondaryAction: { borderWidth: 1, borderColor: colors.border, paddingVertical: 14, borderRadius: 28, alignItems: "center" },
-  secondaryActionText: { color: colors.textSecondary, fontWeight: "600" }
+  secondaryActionText: { color: colors.textSecondary, fontWeight: "600" },
+  
+  // Celebration Overlay Styles
+  celebrationOverlay: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    right: 0,
+    backgroundColor: "rgba(13, 31, 23, 0.95)",
+    justifyContent: "center",
+    alignItems: "center",
+    zIndex: 1000,
+    padding: 24,
+  },
+  celebrationCard: {
+    backgroundColor: colors.bgCard,
+    borderRadius: 28,
+    borderWidth: 2,
+    borderColor: colors.gold,
+    padding: 32,
+    alignItems: "center",
+    width: "100%",
+    maxWidth: 340,
+    position: "relative",
+  },
+  floatingLeaf: {
+    position: "absolute",
+    opacity: 0.3,
+  },
+  checkmarkCircle: {
+    marginBottom: 20,
+    shadowColor: colors.tierA,
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.4,
+    shadowRadius: 10,
+    elevation: 8,
+  },
+  celebrationTitle: {
+    fontSize: 22,
+    fontFamily: fonts.serif,
+    color: colors.textPrimary,
+    textAlign: "center",
+    marginBottom: 12,
+  },
+  coinsAwardedBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    backgroundColor: "rgba(232, 196, 106, 0.12)",
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: "rgba(232, 196, 106, 0.3)",
+    marginBottom: 16,
+  },
+  coinsAwardedText: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: colors.gold,
+  },
+  celebrationSub: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    textAlign: "center",
+    lineHeight: 18,
+    marginBottom: 24,
+  },
+  claimBtn: {
+    backgroundColor: colors.gold,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 14,
+    paddingHorizontal: 24,
+    borderRadius: 14,
+    width: "100%",
+  },
+  claimBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: colors.bgPrimary,
+    marginRight: 6,
+  },
 });

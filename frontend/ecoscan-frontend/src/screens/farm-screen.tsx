@@ -6,9 +6,11 @@ import {
   ScrollView,
   TouchableOpacity,
   ActivityIndicator,
+  Modal,
+  Linking,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter } from "expo-router";
+import { useRouter, useNavigation } from "expo-router";
 import {
   useFonts,
   PlayfairDisplay_700Bold,
@@ -17,28 +19,11 @@ import {
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import PageHeader from "@/components/page-header";
-import { EcoScanAPI, FarmStateResult } from "@/services/api";
-
-type FarmTree = {
-  id: string;
-  month: string;
-  tier: "A" | "B" | "C";
-};
-
-const tierLabel: Record<FarmTree["tier"], string> = {
-  A: "Green Pioneer",
-  B: "Eco Aware",
-  C: "Redemption tree",
-};
-
-const tierColor: Record<FarmTree["tier"], string> = {
-  A: colors.tierA,
-  B: colors.tierB,
-  C: colors.tierC,
-};
+import { EcoScanAPI, FarmStateResult, PlantedTree } from "@/services/api";
 
 export default function FarmScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const [fontsLoaded] = useFonts({
     PlayfairDisplay_700Bold,
     PlayfairDisplay_400Regular,
@@ -46,23 +31,38 @@ export default function FarmScreen() {
 
   const [farmState, setFarmState] = useState<FarmStateResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [selectedTree, setSelectedTree] = useState<PlantedTree | null>(null);
+  const [modalVisible, setModalVisible] = useState(false);
+
+  const fetchFarm = async () => {
+    try {
+      const result = await EcoScanAPI.getFarmState(1);
+      setFarmState(result);
+    } catch (err) {
+      console.error("Failed to fetch farm state:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    async function fetchFarm() {
-      try {
-        const result = await EcoScanAPI.getFarmState(1);
-        setFarmState(result);
-      } catch (err) {
-        console.error("Failed to fetch farm state:", err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    fetchFarm();
-  }, []);
+    const timer = setTimeout(() => {
+      fetchFarm();
+    }, 0);
 
-  const handleTreePress = useCallback((_tree: FarmTree) => {
-    // Optional details pop-up
+    const unsubscribe = navigation.addListener("focus", () => {
+      fetchFarm();
+    });
+
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
+  }, [navigation]);
+
+  const handleTreePress = useCallback((tree: PlantedTree) => {
+    setSelectedTree(tree);
+    setModalVisible(true);
   }, []);
 
   if (!fontsLoaded || loading) {
@@ -77,27 +77,10 @@ export default function FarmScreen() {
   const treesPlantedCount = farmState?.trees_planted || 0;
   const currentTier = farmState?.tier || "Carbon Heavy";
 
-  // Calculate stats for next tree unlock
+  // Calculate stats for next tree unlock (5 saplings = 1 tree, each sapling is 10 coins)
   const saplingsInProgress = saplings % 5;
   const saplingsNeeded = 5 - saplingsInProgress;
   const coinsNeeded = saplingsNeeded * 10;
-
-  // Generate list of trees dynamically based on trees_planted
-  const treesList: FarmTree[] = Array.from({ length: treesPlantedCount }).map((_, i) => {
-    // Generate different months in reverse order
-    const date = new Date();
-    date.setMonth(date.getMonth() - i);
-    const monthStr = date.toLocaleString("en-US", { month: "short" });
-
-    // Alternating visual tiers for variety
-    const visualTier: FarmTree["tier"] = i % 3 === 0 ? "A" : i % 3 === 1 ? "B" : "C";
-
-    return {
-      id: String(i + 1),
-      month: monthStr,
-      tier: visualTier,
-    };
-  });
 
   return (
     <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
@@ -143,27 +126,45 @@ export default function FarmScreen() {
         </View>
 
         <View style={styles.grid}>
-          {treesList.map((tree) => (
-            <TouchableOpacity
-              key={tree.id}
-              style={styles.treeCard}
-              activeOpacity={0.85}
-              onPress={() => handleTreePress(tree)}
-            >
-              <View
-                style={[
-                  styles.treeIconWrap,
-                  { backgroundColor: `${tierColor[tree.tier]}22` },
-                ]}
+          {(farmState?.trees || []).map((tree) => {
+            const dateObj = new Date(tree.planted_at);
+            const monthStr = dateObj.toLocaleString("en-US", { month: "short" });
+            const growthStage = tree.growth_stage || "sapling";
+
+            const stageColor = {
+              sapling: colors.gold,
+              young: colors.sage,
+              mature: colors.tierA,
+            };
+
+            const stageIcon = {
+              sapling: "leaf-outline",
+              young: "leaf",
+              mature: "partly-sunny",
+            };
+
+            return (
+              <TouchableOpacity
+                key={tree.id}
+                style={styles.treeCard}
+                activeOpacity={0.85}
+                onPress={() => handleTreePress(tree)}
               >
-                <Ionicons name="leaf" size={26} color={tierColor[tree.tier]} />
-              </View>
-              <Text style={styles.treeMonth}>{tree.month}</Text>
-              <Text style={[styles.treeTier, { color: tierColor[tree.tier] }]}>
-                {tierLabel[tree.tier]}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                <View
+                  style={[
+                    styles.treeIconWrap,
+                    { backgroundColor: `${stageColor[growthStage]}22` },
+                  ]}
+                >
+                  <Ionicons name={stageIcon[growthStage] as any} size={26} color={stageColor[growthStage]} />
+                </View>
+                <Text style={styles.treeMonth}>{monthStr}</Text>
+                <Text style={[styles.treeTier, { color: stageColor[growthStage] }]}>
+                  {tree.tree_type}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
 
           {/* Next tree progress status */}
           <View style={[styles.treeCard, styles.treeCardEmpty]}>
@@ -175,6 +176,106 @@ export default function FarmScreen() {
           </View>
         </View>
       </ScrollView>
+
+      {/* Coordinates Verification Modal */}
+      {selectedTree && (
+        <Modal
+          animationType="slide"
+          transparent={true}
+          visible={modalVisible}
+          onRequestClose={() => setModalVisible(false)}
+        >
+          <View style={styles.modalOverlay}>
+            <View style={styles.modalContent}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>{selectedTree.tree_type}</Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)} style={styles.modalCloseBtn}>
+                  <Ionicons name="close" size={24} color={colors.textPrimary} />
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.stageDetails}>
+                <View style={styles.badgeRow}>
+                  <Text style={[
+                    styles.stageBadge,
+                    { 
+                      backgroundColor: selectedTree.growth_stage === 'mature' 
+                        ? 'rgba(127, 176, 105, 0.15)' 
+                        : selectedTree.growth_stage === 'young' 
+                        ? 'rgba(143, 168, 136, 0.15)' 
+                        : 'rgba(232, 196, 106, 0.15)',
+                      color: selectedTree.growth_stage === 'mature' 
+                        ? colors.tierA 
+                        : selectedTree.growth_stage === 'young' 
+                        ? colors.sage 
+                        : colors.gold
+                    }
+                  ]}>
+                    {selectedTree.growth_stage.toUpperCase()}
+                  </Text>
+                  <Text style={styles.plantedAtText}>Planted: {selectedTree.planted_at}</Text>
+                </View>
+
+                {/* Growth progress section */}
+                <View style={styles.growthSection}>
+                  <View style={styles.growthLabelRow}>
+                    <Text style={styles.growthLabel}>Maturity Contributions</Text>
+                    <Text style={styles.growthLabel}>
+                      {selectedTree.growth_coins} / 120 Coins
+                    </Text>
+                  </View>
+                  <View style={styles.progressBarTrack}>
+                    <View 
+                      style={[
+                        styles.progressBarFill, 
+                        { 
+                          width: `${Math.min(100, (selectedTree.growth_coins / 120) * 100)}%`,
+                          backgroundColor: selectedTree.growth_stage === 'mature' ? colors.tierA : colors.gold
+                        }
+                      ]} 
+                    />
+                  </View>
+                </View>
+              </View>
+
+              {/* Coordinates verification card */}
+              <View style={styles.coordinatesCard}>
+                <View style={styles.infoRow}>
+                  <Ionicons name="location-outline" size={18} color={colors.gold} />
+                  <Text style={styles.infoText}>
+                    GPS: <Text style={styles.bold}>{selectedTree.coordinate_lat}, {selectedTree.coordinate_lng}</Text>
+                  </Text>
+                </View>
+                <View style={styles.infoRow}>
+                  <Ionicons name="ribbon-outline" size={18} color={colors.gold} />
+                  <Text style={styles.infoText}>
+                    Charity: <Text style={styles.bold}>{selectedTree.charity_partner}</Text>
+                  </Text>
+                </View>
+                <View style={styles.infoRow}>
+                  <Ionicons name="document-text-outline" size={18} color={colors.gold} />
+                  <Text style={styles.infoText}>
+                    Certificate: <Text style={styles.bold}>{selectedTree.certificate_id}</Text>
+                  </Text>
+                </View>
+              </View>
+
+              {/* Google Maps link button */}
+              <TouchableOpacity
+                style={styles.mapBtn}
+                onPress={() => {
+                  const url = `https://www.google.com/maps/search/?api=1&query=${selectedTree.coordinate_lat},${selectedTree.coordinate_lng}`;
+                  Linking.openURL(url);
+                }}
+                activeOpacity={0.85}
+              >
+                <Ionicons name="map" size={18} color={colors.bgPrimary} style={{ marginRight: 8 }} />
+                <Text style={styles.mapBtnText}>View on Google Maps</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </Modal>
+      )}
     </SafeAreaView>
   );
 }
@@ -322,5 +423,121 @@ const styles = StyleSheet.create({
     fontSize: 10,
     color: colors.textMuted,
     textAlign: "center",
+  },
+  
+  // Modal Details Overlay Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(13, 31, 23, 0.85)", // dark transparent background
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 20,
+  },
+  modalContent: {
+    backgroundColor: colors.bgCard,
+    borderRadius: 24,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    padding: 24,
+    width: "100%",
+    maxWidth: 340,
+  },
+  modalHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.textPrimary,
+  },
+  modalCloseBtn: {
+    padding: 4,
+  },
+  stageDetails: {
+    marginBottom: 20,
+  },
+  badgeRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 12,
+  },
+  stageBadge: {
+    fontSize: 10,
+    fontWeight: "800",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+    overflow: "hidden",
+  },
+  plantedAtText: {
+    fontSize: 11,
+    color: colors.textMuted,
+  },
+  growthSection: {
+    backgroundColor: "rgba(255, 255, 255, 0.02)",
+    padding: 12,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  growthLabelRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    marginBottom: 8,
+  },
+  growthLabel: {
+    fontSize: 11,
+    fontWeight: "600",
+    color: colors.textSecondary,
+  },
+  progressBarTrack: {
+    height: 6,
+    backgroundColor: "rgba(255, 255, 255, 0.08)",
+    borderRadius: 3,
+    overflow: "hidden",
+  },
+  progressBarFill: {
+    height: "100%",
+    borderRadius: 3,
+  },
+  coordinatesCard: {
+    backgroundColor: colors.bgCardElevated,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 20,
+    gap: 12,
+  },
+  infoRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  },
+  infoText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
+  bold: {
+    fontWeight: "700",
+    color: colors.textPrimary,
+  },
+  mapBtn: {
+    backgroundColor: colors.gold,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: 12,
+    borderRadius: 12,
+  },
+  mapBtnText: {
+    color: colors.bgPrimary,
+    fontSize: 13,
+    fontWeight: "700",
   },
 });

@@ -54,6 +54,37 @@ async function seed() {
       [totalEcoCoins, streak, new Date().toISOString().slice(0, 10)]);
   }
 
+  // Seed demo trees for user ID 1 if table is empty
+  const existingTrees = await get('SELECT COUNT(1) as c FROM planted_trees WHERE user_id = 1');
+  if (existingTrees && existingTrees.c === 0) {
+    console.log('Seeding demo trees for user 1...');
+    const treeTypes = ['Acacia Tree', 'Olive Tree', 'Pomegranate Tree'];
+    const charities = ['Green Future Egypt', 'Sinai Reforestation', 'Nile Delta Greening'];
+    const latBase = 30.0444; // Cairo area
+    const lngBase = 31.2357;
+
+    for (let i = 0; i < 3; i++) {
+      const type = treeTypes[i];
+      const charity = charities[i];
+      const lat = (latBase + (Math.random() * 0.1 - 0.05)).toFixed(4);
+      const lng = (lngBase + (Math.random() * 0.1 - 0.05)).toFixed(4);
+      const growthCoins = i === 0 ? 120 : i === 1 ? 75 : 30; // mature, young, sapling
+      const growthStage = growthCoins >= 120 ? 'mature' : growthCoins >= 60 ? 'young' : 'sapling';
+      const certId = `CERT-1-SEED-00${i + 1}`;
+      
+      const date = new Date();
+      date.setMonth(date.getMonth() - (i + 1));
+      const plantedAt = date.toISOString().slice(0, 10);
+
+      await run(
+        `INSERT INTO planted_trees (user_id, tree_type, growth_coins, growth_stage, coordinate_lat, coordinate_lng, charity_partner, certificate_id, planted_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [1, type, growthCoins, growthStage, lat, lng, charity, certId, plantedAt]
+      );
+    }
+    console.log('Demo trees seeded.');
+  }
+
   // Ensure the ten global challenge rows exist even when the table already has a few entries.
   const challengeColumns = await all('PRAGMA table_info(challenges)');
   const hasWeekNumber = challengeColumns.some(column => column.name === 'week_number');

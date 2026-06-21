@@ -32,11 +32,18 @@ export default function ImpactBanner() {
   };
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      loadData();
+    }, 0);
+
     const unsubscribe = navigation.addListener("focus", () => {
       loadData();
     });
-    return unsubscribe;
+
+    return () => {
+      clearTimeout(timer);
+      unsubscribe();
+    };
   }, [navigation]);
 
   if (loading) {
