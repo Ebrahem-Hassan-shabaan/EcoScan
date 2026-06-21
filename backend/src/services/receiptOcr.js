@@ -1,5 +1,7 @@
 const { AnalyzeExpenseCommand, TextractClient } = require('@aws-sdk/client-textract');
-const { getGeminiModel, extractJson, loadImageBuffer } = require('./ai');
+const { extractJson, loadImageBuffer } = require('./ai');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
+const { getApiKey, incrementUsage, markLimitReached } = require('./api_rotator');
 
 let textractClient;
 
@@ -44,7 +46,6 @@ function normalizeExpense(expenseDocument) {
       const quantity = lineItem.LineItemExpenseFields?.find(field => field.Type && field.Type.Text === 'QUANTITY')?.ValueDetection?.Text || null;
       const price = lineItem.LineItemExpenseFields?.find(field => field.Type && field.Type.Text === 'PRICE')?.ValueDetection?.Text || null;
 
-      // Estimate mock carbon footprint for Textract items
       const carbon = 1.8;
       const category = 'food';
       const tier = 'B';
@@ -75,7 +76,51 @@ function normalizeExpense(expenseDocument) {
   };
 }
 
-async function extractReceiptItemsGemini(input = {}) {
+async function callGroqVision(apiKey, modelName, systemPrompt, imageBase64, mimeType) {
+  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Authorization': `Bearer ${apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      model: modelName,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            { type: 'text', text: systemPrompt },
+            {
+              type: 'image_url',
+              image_url: {
+                url: `data:${mimeType};base64,${imageBase64}`
+              }
+            }
+          ]
+        }
+      ],
+      temperature: 0.1
+    })
+  });
+
+  if (!response.ok) {
+    throw new Error(`Groq Vision API returned status ${response.status}: ${await response.text()}`);
+  }
+
+  const result = await response.json();
+  return result.choices[0].message.content;
+}
+
+async function extractReceiptItemsGemini(input = {}, retryDepth = 0) {
+  if (retryDepth > 3) {
+    throw new Error('Max API retries reached for Gemini Vision receipt scan.');
+  }
+
+  const activeKey = await getApiKey('vision');
+  if (!activeKey) {
+    throw new Error('No active vision API keys found.');
+  }
+
   const imageInput = input.image_base64 || input.image_url || input.imageBase64 || input.imageUrl || '';
   if (!imageInput) {
     throw new Error('No receipt image input provided');
@@ -86,8 +131,8 @@ async function extractReceiptItemsGemini(input = {}) {
     throw new Error('Could not load image buffer from input');
   }
   const { buffer: imageBuffer, mimeType } = imageData;
+  const base64Image = imageBuffer.toString('base64');
 
-  const model = getGeminiModel();
   const prompt = `
 You are a receipts scanner and parser for a carbon footprint app called EcoScan in Egypt.
 Analyze the provided supermarket receipt image and extract:
@@ -126,40 +171,63 @@ Return only a valid JSON response matching this schema:
 Ensure the response contains only valid JSON. Do not include markdown code fences or extra text.
 `;
 
-  const result = await model.generateContent([
-    prompt,
-    {
-      inlineData: {
-        mimeType,
-        data: imageBuffer.toString('base64')
+  try {
+    let textResult;
+    if (activeKey.provider === 'groq') {
+      console.log(`[Receipt OCR] Requesting Groq Vision using key ${activeKey.api_key.slice(0, 10)}...`);
+      textResult = await callGroqVision(activeKey.api_key, activeKey.model_name, prompt, base64Image, mimeType);
+    } else {
+      console.log(`[Receipt OCR] Requesting Gemini Vision using key ${activeKey.api_key.slice(0, 10)}...`);
+      const genAI = new GoogleGenerativeAI(activeKey.api_key);
+      const model = genAI.getGenerativeModel({ model: activeKey.model_name });
+      const result = await model.generateContent([
+        prompt,
+        {
+          inlineData: {
+            mimeType,
+            data: base64Image
+          }
+        }
+      ]);
+      textResult = result.response.text();
+    }
+
+    const parsed = extractJson(textResult);
+
+    if (!parsed || !Array.isArray(parsed.items)) {
+      throw new Error('Invalid JSON structure from AI service');
+    }
+
+    // Success! Record usage
+    await incrementUsage('vision', activeKey.api_key);
+
+    return {
+      mode: `${activeKey.provider}_vision`,
+      success: true,
+      receipt: {
+        merchant_name: parsed.merchant_name || 'Supermarket',
+        receipt_date: parsed.receipt_date || new Date().toISOString().split('T')[0],
+        items: parsed.items.map(item => ({
+          item_name: item.item_name,
+          quantity: item.quantity || 1,
+          price: item.price || 0,
+          carbon_kg: item.carbon_kg || 1.5,
+          category: item.category || 'unknown',
+          tier: item.tier || (item.carbon_kg <= 1 ? 'A' : item.carbon_kg <= 4 ? 'B' : 'C'),
+          alternative: item.alternative || null
+        }))
       }
+    };
+  } catch (err) {
+    console.error(`[Receipt OCR] Error with key ${activeKey.api_key.slice(0, 10)}...:`, err.message);
+    const isQuotaError = err.message.includes('429') || err.message.toLowerCase().includes('quota') || err.message.toLowerCase().includes('rate limit');
+    
+    if (isQuotaError) {
+      await markLimitReached('vision', activeKey.api_key);
+      return extractReceiptItemsGemini(input, retryDepth + 1);
     }
-  ]);
-
-  const text = result.response.text();
-  const parsed = extractJson(text);
-
-  if (!parsed || !Array.isArray(parsed.items)) {
-    throw new Error('Invalid JSON structure from Gemini');
+    throw err;
   }
-
-  return {
-    mode: 'gemini_vision',
-    success: true,
-    receipt: {
-      merchant_name: parsed.merchant_name || 'Supermarket',
-      receipt_date: parsed.receipt_date || new Date().toISOString().split('T')[0],
-      items: parsed.items.map(item => ({
-        item_name: item.item_name,
-        quantity: item.quantity || 1,
-        price: item.price || 0,
-        carbon_kg: item.carbon_kg || 1.5,
-        category: item.category || 'unknown',
-        tier: item.tier || (item.carbon_kg <= 1 ? 'A' : item.carbon_kg <= 4 ? 'B' : 'C'),
-        alternative: item.alternative || null
-      }))
-    }
-  };
 }
 
 function getFallbackReceipt() {
@@ -217,14 +285,15 @@ function getFallbackReceipt() {
 }
 
 async function extractReceiptItems(input = {}) {
-  // 1. Try Gemini Vision receipt scanner first
+  // 1. Try Vision receipt scanner first
   try {
-    if (process.env.GEMINI_API_KEY) {
-      const geminiResult = await extractReceiptItemsGemini(input);
-      return geminiResult;
+    const activeKey = await getApiKey('vision');
+    if (activeKey) {
+      const ocrResult = await extractReceiptItemsGemini(input);
+      return ocrResult;
     }
-  } catch (geminiError) {
-    console.error('Gemini vision receipt scan failed, trying Textract...', geminiError);
+  } catch (apiError) {
+    console.error('Vision receipt scan failed, trying Textract...', apiError);
   }
 
   // 2. Try AWS Textract as a fallback
