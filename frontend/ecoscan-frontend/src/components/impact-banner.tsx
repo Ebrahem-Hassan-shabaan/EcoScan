@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { View, Text, StyleSheet, Image, ActivityIndicator } from "react-native";
+import { View, Text, StyleSheet, Image, ActivityIndicator, Dimensions } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, FarmStateResult } from "@/services/api";
@@ -10,6 +10,10 @@ const PLANT_IMAGE = require("../../assets/images/plant-monstera.png");
 
 const CARD_HEIGHT = 270;
 const PLANT_OVERFLOW_TOP = 90;
+
+const { width, height } = Dimensions.get("window");
+// iPhone Pro Max dimensions: 11 Pro Max (414 x 896), 12-14 Pro Max (428 x 926), 15-16 Pro Max (430 x 932)
+const isProMax = height >= 896 && width >= 414;
 
 export default function ImpactBanner() {
   const [farmState, setFarmState] = useState<FarmStateResult | null>(null);
@@ -92,6 +96,17 @@ export default function ImpactBanner() {
               <Text style={styles.statLabel}>Eco Coins</Text>
             </View>
 
+            {/* Impact stat */}
+            <View style={styles.statCard}>
+              <View style={[styles.iconContainer, { backgroundColor: "rgba(127, 176, 105, 0.15)" }]}>
+                <Ionicons name="earth" size={15} color={colors.tierA} />
+              </View>
+              <Text style={[styles.statNumber, { color: colors.tierA }]}>
+                {farmState?.total_carbon_scanned || 0}kg
+              </Text>
+              <Text style={styles.statLabel}>Impact</Text>
+            </View>
+
             {/* Challenges stat */}
             <View style={styles.statCard}>
               <View style={[styles.iconContainer, { backgroundColor: "rgba(127, 176, 105, 0.15)" }]}>
@@ -153,7 +168,8 @@ const styles = StyleSheet.create({
   card: {
     backgroundColor: colors.sage,
     borderRadius: 22,
-    padding: 20,
+    paddingHorizontal: 20,
+    paddingVertical: isProMax ? 26 : 20,
     minHeight: CARD_HEIGHT,
     flexDirection: "row",
   },
@@ -195,12 +211,14 @@ const styles = StyleSheet.create({
   },
   statsGrid: {
     flexDirection: "row",
+    flexWrap: "wrap",
     justifyContent: "space-between",
-    gap: 6,
+    rowGap: 8,
+    columnGap: 4,
     marginVertical: 12,
   },
   statCard: {
-    flex: 1,
+    width: "48%",
     backgroundColor: "rgba(13, 31, 23, 0.72)",
     borderRadius: 16,
     paddingVertical: 10,

@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
   galleryButton: { width: 48, height: 48, borderRadius: 24, backgroundColor: "rgba(255,255,255,0.15)", alignItems: "center", justifyContent: "center" },
   previewContainer: { flex: 1, position: "relative" },
   previewImage: { width: "100%", height: "100%", resizeMode: "cover" },
-  loadingOverlay: { ...StyleSheet.absoluteFillObject, backgroundColor: "rgba(13,31,23,0.85)", justifyContent: "center", alignItems: "center", padding: 24 },
+  loadingOverlay: { position: "absolute", top: 0, left: 0, right: 0, bottom: 0, backgroundColor: "rgba(13,31,23,0.85)", justifyContent: "center", alignItems: "center", padding: 24 },
   loadingText: { color: colors.textPrimary, marginTop: 16, fontSize: 16, fontWeight: "600", textAlign: "center" },
   confirmActionBar: { position: "absolute", bottom: 40, left: 24, right: 24, flexDirection: "row", justifyContent: "space-between", gap: 16 },
   retakeBtn: { flex: 1, backgroundColor: "rgba(0,0,0,0.65)", borderWidth: 1, borderColor: colors.border, paddingVertical: 14, borderRadius: 28, flexDirection: "row", justifyContent: "center", alignItems: "center", gap: 8 },

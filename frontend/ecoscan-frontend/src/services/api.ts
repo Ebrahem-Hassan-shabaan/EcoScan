@@ -1,12 +1,35 @@
 import { Platform } from "react-native";
+import Constants from "expo-constants";
 
-const LOCAL_HOST_IP = "192.168.100.25";
+// Dynamically determine the backend URL based on the platform and host configuration
+const getBaseUrl = () => {
+  // 1. Web browser environment
+  if (Platform.OS === "web") {
+    if (typeof window !== "undefined" && window.location) {
+      // Use the exact same hostname/IP that loaded the page (e.g. localhost, 127.0.0.1, or local IP)
+      return `http://${window.location.hostname}:4000/api`;
+    }
+    return "http://127.0.0.1:4000/api";
+  }
 
-const BASE_URL = Platform.select({
-  android: `http://10.0.2.2:4000/api`,
-  ios: `http://${LOCAL_HOST_IP}:4000/api`,
-  default: `http://${LOCAL_HOST_IP}:4000/api`,
-});
+  // 2. Native Mobile environment (iOS/Android)
+  const hostUri = Constants.expoConfig?.hostUri; // e.g., "192.168.43.223:8081"
+  const hostIp = hostUri ? hostUri.split(":")[0] : null;
+
+  if (hostIp) {
+    return `http://${hostIp}:4000/api`;
+  }
+
+  // Fallbacks if Expo Host URI is not resolved
+  const LOCAL_HOST_IP = "192.168.43.223";
+  return Platform.select({
+    android: `http://10.0.2.2:4000/api`,
+    ios: `http://${LOCAL_HOST_IP}:4000/api`,
+    default: `http://${LOCAL_HOST_IP}:4000/api`,
+  });
+};
+
+const BASE_URL = getBaseUrl();
 
 export interface UserStats {
   id: number;
