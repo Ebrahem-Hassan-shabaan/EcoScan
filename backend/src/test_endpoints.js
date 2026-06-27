@@ -60,7 +60,7 @@ async function run() {
   // ─── Search ───────────────────────────────────────────────────────────────
   console.log('\n🔍 Search Endpoints');
   await test('GET /api/search?q=chicken', 'GET', '/api/search?q=chicken', null, 200, r => Array.isArray(r?.results));
-  await test('GET /api/search?q=ab (too short)', 'GET', '/api/search?q=ab', null, 400);
+  await test('GET /api/search?q=a (too short)', 'GET', '/api/search?q=a', null, 400);
 
   // ─── Scan ─────────────────────────────────────────────────────────────────
   console.log('\n📸 Scan Endpoints');

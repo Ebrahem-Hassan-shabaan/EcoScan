@@ -35,11 +35,11 @@ router.post('/create', async (req, res) => {
 
     // Retrieve full squad details with members list for client
     const members = await all(
-      `SELECT u.id, u.name, u.eco_coins, u.streak 
+      `SELECT u.id, u.name, sm.points as eco_coins, u.streak 
        FROM squad_members sm
        JOIN users u ON sm.user_id = u.id
        WHERE sm.squad_id = ?
-       ORDER BY u.eco_coins DESC`,
+       ORDER BY sm.points DESC`,
       [squadId]
     );
 
@@ -108,11 +108,11 @@ router.get('/my-squad', async (req, res) => {
         if (!squad) return null;
         
         const members = await all(
-          `SELECT u.id, u.name, u.eco_coins, u.streak 
+          `SELECT u.id, u.name, sm.points as eco_coins, u.streak 
            FROM squad_members sm
            JOIN users u ON sm.user_id = u.id
            WHERE sm.squad_id = ?
-           ORDER BY u.eco_coins DESC`,
+           ORDER BY sm.points DESC`,
           [squad.id]
         );
         return {

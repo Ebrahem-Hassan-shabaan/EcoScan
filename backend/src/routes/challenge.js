@@ -119,6 +119,7 @@ router.post('/progress', async (req, res) => {
     // Award coins if completed
     if (completed) {
       await run('UPDATE users SET eco_coins = eco_coins + ? WHERE id = ?', [challenge.reward_coins, userId]);
+      await run('UPDATE squad_members SET points = points + ? WHERE user_id = ?', [challenge.reward_coins, userId]);
     }
 
     res.json({
@@ -133,6 +134,83 @@ router.post('/progress', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'progress_error' });
+  }
+});
+
+// POST /api/challenge/confirm-increment
+// Body: { userId, actionType }
+router.post('/confirm-increment', async (req, res) => {
+  try {
+    const { userId = 1, actionType } = req.body || {};
+    if (!actionType) return res.status(400).json({ error: 'action_type_required' });
+
+    const user = await get('SELECT * FROM users WHERE id = ?', [userId]);
+    if (!user) return res.status(404).json({ error: 'user_not_found' });
+
+    const { challenge } = await getCurrentChallenge();
+    if (!challenge) return res.status(404).json({ error: 'challenge_not_found' });
+
+    // Verify if actionType matches active challenge
+    let matches = false;
+    if (challenge.slug === 'local-hero' && actionType === 'local-scan') matches = true;
+    else if (challenge.slug === 'plastic-free-week' && actionType === 'plastic-free-scan') matches = true;
+    else if (challenge.slug === 'green-commuter' && actionType === 'eco-commute') matches = true;
+    else if (challenge.slug === 'plant-based' && actionType === 'green-diet') matches = true;
+    else if (challenge.slug === 'water-saver' && actionType === 'eco-consumer') matches = true;
+
+    if (!matches) {
+      return res.status(400).json({ error: 'action_does_not_match_active_challenge' });
+    }
+
+    // Get current progress
+    const progressRow = await get(
+      'SELECT progress, completed FROM challenge_progress WHERE user_id = ? AND challenge_id = ?',
+      [userId, challenge.id]
+    );
+
+    const currentProgress = progressRow?.progress || 0;
+    const isAlreadyCompleted = progressRow?.completed === 1;
+
+    if (isAlreadyCompleted) {
+      return res.json({
+        success: true,
+        already_completed: true,
+        progress: currentProgress,
+        target: challenge.target,
+        completed: true,
+        reward_coins: 0
+      });
+    }
+
+    const nextProgress = Math.min(currentProgress + 1, challenge.target);
+    const completed = nextProgress >= challenge.target;
+
+    await run(
+      `INSERT INTO challenge_progress (user_id, challenge_id, progress, completed, updated_at)
+       VALUES (?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(user_id, challenge_id)
+       DO UPDATE SET progress = excluded.progress, completed = excluded.completed, updated_at = excluded.updated_at`,
+      [userId, challenge.id, nextProgress, completed ? 1 : 0]
+    );
+
+    let awardedCoins = 0;
+    if (completed) {
+      awardedCoins = challenge.reward_coins;
+      await run('UPDATE users SET eco_coins = eco_coins + ? WHERE id = ?', [awardedCoins, userId]);
+      await run('UPDATE squad_members SET points = points + ? WHERE user_id = ?', [awardedCoins, userId]);
+    }
+
+    res.json({
+      success: true,
+      challenge_name: challenge.name,
+      progress: nextProgress,
+      target: challenge.target,
+      completed,
+      reward_coins: awardedCoins
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'confirm_increment_failed' });
   }
 });
 

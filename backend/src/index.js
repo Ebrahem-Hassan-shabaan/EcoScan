@@ -31,6 +31,7 @@ const coachRouter     = require('./routes/coach');
 const authRouter      = require('./routes/auth');
 const searchRouter    = require('./routes/search');
 const plannerRouter   = require('./routes/planner');
+const passportRouter  = require('./routes/passport');
 
 app.use('/api/scan',       scanRouter);
 app.use('/api/user',       userRouter);
@@ -43,6 +44,7 @@ app.use('/api/coach',      coachRouter);
 app.use('/api/auth',       authRouter);
 app.use('/api/search',     searchRouter);
 app.use('/api/planner',    plannerRouter);
+app.use('/api/passport',   passportRouter);
 
 const PORT = process.env.PORT || 4000;
 

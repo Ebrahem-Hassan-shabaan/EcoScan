@@ -1,47 +1,27 @@
 import React from 'react';
-import { TouchableOpacity, Text, StyleSheet, Platform } from 'react-native';
-import { router } from 'expo-router';
+import { TouchableOpacity, StyleSheet } from 'react-native';
+import { useRouter } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme/colors';
 
-interface BackButtonProps {
-  label?: string;
-  onPress?: () => void;
-  style?: object;
-}
-
-export default function BackButton({ label = 'Back', onPress, style }: BackButtonProps) {
-  const handlePress = () => {
-    if (onPress) {
-      onPress();
-    } else {
-      router.back();
-    }
-  };
-
+export default function BackButton() {
+  const router = useRouter();
   return (
-    <TouchableOpacity style={[styles.button, style]} onPress={handlePress}>
-      <Text style={styles.arrow}>←</Text>
-      <Text style={styles.label}>{label}</Text>
+    <TouchableOpacity 
+      style={styles.container} 
+      onPress={() => router.back()}
+      activeOpacity={0.7}
+    >
+      <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
     </TouchableOpacity>
   );
 }
 
 const styles = StyleSheet.create({
-  button: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingVertical: 8,
-    paddingHorizontal: 4,
-  },
-  arrow: {
-    fontSize: 20,
-    color: colors.sage,
-    lineHeight: 22,
-  },
-  label: {
-    fontSize: 16,
-    color: colors.sage,
-    fontWeight: '500',
+  container: {
+    padding: 8,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.3)',
+    alignSelf: 'flex-start',
   },
 });

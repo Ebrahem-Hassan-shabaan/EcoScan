@@ -42,7 +42,10 @@ async function init() {
     id INTEGER PRIMARY KEY,
     barcode TEXT,
     name TEXT NOT NULL,
-    carbon_kg REAL NOT NULL
+    carbon_kg REAL NOT NULL,
+    category TEXT,
+    score_tier TEXT,
+    alternatives TEXT
   );`);
 
    await run(`CREATE TABLE IF NOT EXISTS users (
@@ -97,6 +100,37 @@ async function init() {
     }
   }
 
+  const productColumns = await all(`PRAGMA table_info(products);`);
+  const productColNames = productColumns.map(c => c.name);
+
+  if (!productColNames.includes('category')) {
+    try {
+      await run(`ALTER TABLE products ADD COLUMN category TEXT;`);
+      console.log("[DB Migration] Added 'category' column to products table.");
+    } catch (_) {}
+  }
+  if (!productColNames.includes('score_tier')) {
+    try {
+      await run(`ALTER TABLE products ADD COLUMN score_tier TEXT;`);
+      console.log("[DB Migration] Added 'score_tier' column to products table.");
+    } catch (_) {}
+  }
+  if (!productColNames.includes('alternatives')) {
+    try {
+      await run(`ALTER TABLE products ADD COLUMN alternatives TEXT;`);
+      console.log("[DB Migration] Added 'alternatives' column to products table.");
+    } catch (_) {}
+  }
+
+  const squadMemberColumns = await all(`PRAGMA table_info(squad_members);`);
+  const smColNames = squadMemberColumns.map(c => c.name);
+
+  if (!smColNames.includes('points')) {
+    try {
+      await run(`ALTER TABLE squad_members ADD COLUMN points INTEGER DEFAULT 0;`);
+      console.log("[DB Migration] Added 'points' column to squad_members table.");
+    } catch (_) {}
+  }
 
   await run(`CREATE TABLE IF NOT EXISTS scans (
     id INTEGER PRIMARY KEY,
@@ -165,6 +199,7 @@ async function init() {
     squad_id INTEGER NOT NULL,
     user_id INTEGER NOT NULL,
     joined_at TEXT DEFAULT (datetime('now')),
+    points INTEGER DEFAULT 0,
     FOREIGN KEY(squad_id) REFERENCES squads(id),
     FOREIGN KEY(user_id) REFERENCES users(id),
     UNIQUE(squad_id, user_id)
@@ -181,6 +216,18 @@ async function init() {
     charity_partner TEXT NOT NULL,
     certificate_id TEXT NOT NULL,
     planted_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS planner_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    task_id TEXT,
+    task_label TEXT NOT NULL,
+    carbon_saved REAL DEFAULT 0,
+    coins_earned INTEGER DEFAULT 0,
+    level TEXT DEFAULT 'best',
+    logged_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY(user_id) REFERENCES users(id)
   );`);
   // ─── Phase 2: Gamification Tables ────────────────────────────────────────

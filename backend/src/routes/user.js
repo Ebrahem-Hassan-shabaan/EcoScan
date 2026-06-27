@@ -100,6 +100,11 @@ router.post('/scan-success', async (req, res) => {
       [newStreak, today, coinsEarned, userId]
     );
 
+    // 4️⃣ Update user points inside all of their joined squads
+    if (coinsEarned > 0) {
+      await run('UPDATE squad_members SET points = points + ? WHERE user_id = ?', [coinsEarned, userId]);
+    }
+
     const updated = await get(
       'SELECT id, name, streak, last_scan_date, eco_coins FROM users WHERE id = ?',
       [userId]

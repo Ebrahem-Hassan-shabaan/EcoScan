@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Image, ActivityIndicator, Dimensions } from "re
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, FarmStateResult } from "@/services/api";
+import { AuthStorage } from "@/services/authStorage";
 
 import { useNavigation } from "expo-router";
 
@@ -17,16 +18,19 @@ const isProMax = height >= 896 && width >= 414;
 
 export default function ImpactBanner() {
   const [farmState, setFarmState] = useState<FarmStateResult | null>(null);
-  const [userName, setUserName] = useState("Beshoy Fomail");
+  const [userName, setUserName] = useState("Demo User");
   const [loading, setLoading] = useState(true);
   const navigation = useNavigation();
 
   const loadData = async () => {
     try {
-      const farm = await EcoScanAPI.getFarmState(1);
+      const loggedInUser = await AuthStorage.getUser();
+      const userId = loggedInUser?.id || 1;
+
+      const farm = await EcoScanAPI.getFarmState(userId);
       setFarmState(farm);
       
-      const user = await EcoScanAPI.getUserStats(1);
+      const user = await EcoScanAPI.getUserStats(userId);
       setUserName(user.user.name);
     } catch (err) {
       console.error("Error loading impact banner stats:", err);

@@ -21,9 +21,9 @@ const SERVICES: Service[] = [
   },
   {
     icon: "sparkles",
-    title: "Eco Twin",
-    description: "A personal AI coach for smarter, greener swaps.",
-    route: "/" as Href,
+    title: "AI Eco Planner",
+    description: "Formulate your daily green action checklist with Gemini.",
+    route: "/planner" as Href,
   },
   {
     icon: "people",
@@ -36,6 +36,12 @@ const SERVICES: Service[] = [
     title: "Virtual Farm",
     description: "Every tree you have earned, planted for real.",
     route: "/farm" as Href,
+  },
+  {
+    icon: "globe-outline",
+    title: "Carbon Passport",
+    description: "View your total impact and carbon savings breakdown.",
+    route: "/passport" as Href,
   },
 ];
 

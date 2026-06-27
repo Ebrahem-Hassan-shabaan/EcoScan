@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, DonationResult } from "@/services/api";
+import { AuthStorage } from "@/services/authStorage";
 
 export default function RedemptionScreen() {
   const [coins, setCoins] = useState<number>(0);
@@ -13,11 +14,17 @@ export default function RedemptionScreen() {
 
   const router = useRouter();
 
+  const [userId, setUserId] = useState<number>(1);
+
   useEffect(() => {
     async function loadCoins() {
       setLoading(true);
       try {
-        const stats = await EcoScanAPI.getUserStats(1);
+        const loggedInUser = await AuthStorage.getUser();
+        const activeId = loggedInUser?.id || 1;
+        setUserId(activeId);
+
+        const stats = await EcoScanAPI.getUserStats(activeId);
         setCoins(stats.user.eco_coins);
       } catch (err) {
         console.error(err);
@@ -31,7 +38,7 @@ export default function RedemptionScreen() {
   const handleDonate = async (amount: number) => {
     setDonating(true);
     try {
-      const result = await EcoScanAPI.donateEcoCoins(1, amount);
+      const result = await EcoScanAPI.donateEcoCoins(userId, amount);
       setDonationSuccess(result);
       setCoins(result.remaining_eco_coins);
     } catch (err: any) {

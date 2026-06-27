@@ -5,6 +5,7 @@ import {
 } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@/theme/colors';
 import BackButton from '@/components/BackButton';
 
@@ -16,8 +17,9 @@ const BASE_URL = (() => {
 const TIER_COLOR: Record<string, string> = { A: colors.tierA, B: colors.tierB, C: colors.tierC };
 
 type SearchResult = {
-  id: number; name: string; carbon_kg: number;
-  category: string; tier: string; confidence: string;
+  id: number; name: string; brand?: string; carbon_kg: number;
+  category: string; tier: string; confidence: string; source: string;
+  sizes?: { size: string; carbon_kg: number }[]; default_size_idx?: number;
 };
 
 export default function SearchScreen() {
@@ -26,17 +28,23 @@ export default function SearchScreen() {
   const [loading, setLoading] = useState(false);
   const [elapsed, setElapsed] = useState<number | null>(null);
   const [searched, setSearched] = useState(false);
+  const [aiUsed, setAiUsed] = useState(false);
+  const [noMatch, setNoMatch] = useState(false);
 
   const handleSearch = useCallback(async () => {
     if (query.trim().length < 2) return;
     Keyboard.dismiss();
     setLoading(true);
     setSearched(true);
+    setNoMatch(false);
+    setAiUsed(false);
     try {
       const res = await fetch(`${BASE_URL}/search?q=${encodeURIComponent(query.trim())}`);
       const data = await res.json();
       setResults(data.results || []);
       setElapsed(data.elapsed_ms);
+      setAiUsed(!!data.ai_used);
+      setNoMatch(!!data.ai_no_match);
     } catch {
       setResults([]);
     } finally {
@@ -66,24 +74,45 @@ export default function SearchScreen() {
           autoFocus
         />
         <TouchableOpacity style={styles.searchBtn} onPress={handleSearch}>
-          <Text style={styles.searchBtnText}>Go</Text>
+          <Ionicons name="search" size={18} color={colors.bgPrimary} />
         </TouchableOpacity>
       </View>
 
       {elapsed !== null && !loading && (
-        <Text style={styles.speedLabel}>
-          Found {results.length} results in {elapsed}ms ⚡
-        </Text>
+        <View style={styles.metaRow}>
+          <Text style={styles.speedLabel}>
+            {results.length} result{results.length !== 1 ? 's' : ''} in {elapsed}ms
+          </Text>
+          {aiUsed && (
+            <View style={styles.aiPill}>
+              <Ionicons name="sparkles" size={10} color={colors.bgPrimary} />
+              <Text style={styles.aiPillText}>AI Search</Text>
+            </View>
+          )}
+        </View>
       )}
 
       {loading && (
         <View style={styles.loaderRow}>
           <ActivityIndicator color={colors.gold} />
-          <Text style={styles.loadingText}>Searching cache...</Text>
+          <Text style={styles.loadingText}>
+            {aiUsed ? '🤖 Asking AI...' : '⚡ Searching cache...'}
+          </Text>
         </View>
       )}
 
-      {!loading && searched && results.length === 0 && (
+      {/* No match state */}
+      {!loading && searched && noMatch && (
+        <View style={styles.emptyState}>
+          <Text style={styles.emptyEmoji}>🤷</Text>
+          <Text style={styles.emptyTitle}>No match found</Text>
+          <Text style={styles.emptySubtitle}>
+            Our AI couldn't identify "{query}" as a product.{`\n`}Try a clearer name or scan the barcode.
+          </Text>
+        </View>
+      )}
+
+      {!loading && searched && !noMatch && results.length === 0 && (
         <View style={styles.emptyState}>
           <Text style={styles.emptyEmoji}>🔍</Text>
           <Text style={styles.emptyTitle}>No results found</Text>
@@ -94,26 +123,68 @@ export default function SearchScreen() {
       <FlatList
         data={results}
         keyExtractor={item => item.id?.toString() || item.name}
-        renderItem={({ item }) => (
-          <View style={styles.resultCard}>
-            <View style={styles.resultLeft}>
-              <View style={[styles.tierBadge, { backgroundColor: `${TIER_COLOR[item.tier]}22` }]}>
-                <Text style={[styles.tierLabel, { color: TIER_COLOR[item.tier] }]}>{item.tier}</Text>
+        renderItem={({ item }) => {
+          const isAI = item.source === 'ai';
+          return (
+            <TouchableOpacity
+              style={styles.resultCard}
+              activeOpacity={0.82}
+              onPress={() => {
+                const mockResult = {
+                  product: { id: item.id, name: item.name, carbon_kg: item.carbon_kg, category: item.category },
+                  carbon_kg: item.carbon_kg,
+                  tier: item.tier,
+                  sizes: item.sizes || [],
+                  default_size_idx: item.default_size_idx || 0,
+                  eco_twin_advice: { advice: '', alternatives: [] },
+                };
+                router.push({ pathname: '/results', params: { data: JSON.stringify(mockResult) } } as any);
+              }}
+            >
+              {/* Source badge */}
+              <View style={[styles.sourcePill, isAI ? styles.sourcePillAI : styles.sourcePillCache]}>
+                <Text style={styles.sourcePillText}>
+                  {isAI ? '🤖 AI Estimated' : '✅ DB Verified'}
+                </Text>
               </View>
-              <View>
-                <Text style={styles.productName}>{item.name}</Text>
-                <Text style={styles.productCategory}>{item.category}</Text>
+
+              <View style={styles.cardBody}>
+                <View style={[styles.tierBadge, { backgroundColor: `${TIER_COLOR[item.tier]}22` }]}>
+                  <Text style={[styles.tierLabel, { color: TIER_COLOR[item.tier] }]}>{item.tier}</Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.productName}>{item.name}</Text>
+                  {item.brand && item.brand !== 'Generic' && (
+                    <Text style={styles.brandText}>{item.brand}</Text>
+                  )}
+                  <Text style={styles.productCategory}>{item.category}</Text>
+                </View>
+                <View style={styles.resultRight}>
+                  <Text style={styles.carbonValue}>{item.carbon_kg.toFixed(1)}</Text>
+                  <Text style={styles.carbonUnit}>kg CO2e</Text>
+                  <Ionicons name="chevron-forward" size={14} color={colors.textMuted} style={{ marginTop: 4 }} />
+                </View>
               </View>
-            </View>
-            <View style={styles.resultRight}>
-              <Text style={styles.carbonValue}>{item.carbon_kg}</Text>
-              <Text style={styles.carbonUnit}>kg CO2e</Text>
-              <Text style={[styles.confidenceBadge, { color: item.confidence === 'API-verified' ? colors.tierA : colors.sage }]}>
-                {item.confidence === 'API-verified' ? '✅ Verified' : '🤖 Estimated'}
-              </Text>
-            </View>
-          </View>
-        )}
+
+              {/* Size pills preview */}
+              {Array.isArray(item.sizes) && item.sizes.length > 0 && (
+                <View style={styles.sizesPreview}>
+                  {item.sizes.map((s: any, i: number) => (
+                    <View key={i} style={[
+                      styles.sizePill,
+                      i === (item.default_size_idx || 0) && styles.sizePillActive
+                    ]}>
+                      <Text style={[
+                        styles.sizePillText,
+                        i === (item.default_size_idx || 0) && styles.sizePillTextActive
+                      ]}>{s.size}</Text>
+                    </View>
+                  ))}
+                </View>
+              )}
+            </TouchableOpacity>
+          );
+        }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={styles.list}
         keyboardShouldPersistTaps="handled"
@@ -128,9 +199,11 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
   searchRow: { flexDirection: 'row', paddingHorizontal: 20, gap: 10, marginBottom: 8 },
   input: { flex: 1, backgroundColor: colors.bgCard, borderRadius: 14, padding: 14, color: colors.textPrimary, fontSize: 15, borderWidth: 1, borderColor: colors.border },
-  searchBtn: { backgroundColor: colors.gold, borderRadius: 14, paddingHorizontal: 20, justifyContent: 'center' },
-  searchBtnText: { color: colors.bgPrimary, fontWeight: '700', fontSize: 15 },
-  speedLabel: { color: colors.textMuted, fontSize: 12, paddingHorizontal: 20, marginBottom: 8 },
+  searchBtn: { backgroundColor: colors.gold, borderRadius: 14, paddingHorizontal: 18, justifyContent: 'center', alignItems: 'center' },
+  metaRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 8, gap: 8 },
+  speedLabel: { color: colors.textMuted, fontSize: 12 },
+  aiPill: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: colors.gold, paddingHorizontal: 8, paddingVertical: 3, borderRadius: 20 },
+  aiPillText: { color: colors.bgPrimary, fontSize: 10, fontWeight: '700' },
   loaderRow: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingHorizontal: 20, paddingTop: 20 },
   loadingText: { color: colors.textSecondary, fontSize: 14 },
   emptyState: { alignItems: 'center', paddingTop: 60, paddingHorizontal: 40 },
@@ -138,14 +211,24 @@ const styles = StyleSheet.create({
   emptyTitle: { fontSize: 20, fontWeight: '700', color: colors.textPrimary, marginBottom: 8 },
   emptySubtitle: { fontSize: 14, color: colors.textSecondary, textAlign: 'center', lineHeight: 20 },
   list: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 60 },
-  resultCard: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', backgroundColor: colors.bgCard, borderRadius: 14, padding: 14, marginBottom: 10, borderWidth: 1, borderColor: colors.border },
-  resultLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  tierBadge: { width: 36, height: 36, borderRadius: 10, alignItems: 'center', justifyContent: 'center' },
-  tierLabel: { fontSize: 16, fontWeight: '800' },
-  productName: { fontSize: 14, fontWeight: '600', color: colors.textPrimary, marginBottom: 2 },
-  productCategory: { fontSize: 11, color: colors.textMuted },
+  resultCard: { backgroundColor: colors.bgCard, borderRadius: 16, padding: 14, marginBottom: 12, borderWidth: 1, borderColor: colors.border },
+  sourcePill: { borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start', marginBottom: 8 },
+  sourcePillCache: { backgroundColor: 'rgba(127,176,105,0.15)', borderWidth: 1, borderColor: 'rgba(127,176,105,0.3)' },
+  sourcePillAI: { backgroundColor: 'rgba(232,196,106,0.15)', borderWidth: 1, borderColor: 'rgba(232,196,106,0.3)' },
+  sourcePillText: { fontSize: 10, fontWeight: '700', color: colors.textSecondary },
+  cardBody: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  tierBadge: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+  tierLabel: { fontSize: 18, fontWeight: '800' },
+  productName: { fontSize: 14, fontWeight: '700', color: colors.textPrimary, marginBottom: 1 },
+  brandText: { fontSize: 11, color: colors.gold, fontWeight: '600', marginBottom: 1 },
+  productCategory: { fontSize: 11, color: colors.textMuted, textTransform: 'capitalize' },
   resultRight: { alignItems: 'flex-end' },
-  carbonValue: { fontSize: 18, fontWeight: '700', color: colors.textPrimary },
-  carbonUnit: { fontSize: 10, color: colors.textMuted, marginBottom: 4 },
-  confidenceBadge: { fontSize: 10, fontWeight: '600' },
+  carbonValue: { fontSize: 20, fontWeight: '800', color: colors.textPrimary },
+  carbonUnit: { fontSize: 10, color: colors.textMuted },
+  sizesPreview: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10, paddingTop: 10, borderTopWidth: 1, borderTopColor: colors.border },
+  sizePill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10, backgroundColor: colors.bgCardElevated, borderWidth: 1, borderColor: colors.border },
+  sizePillActive: { borderColor: colors.gold, backgroundColor: 'rgba(232,196,106,0.12)' },
+  sizePillText: { fontSize: 11, color: colors.textSecondary },
+  sizePillTextActive: { color: colors.gold, fontWeight: '700' },
 });
+

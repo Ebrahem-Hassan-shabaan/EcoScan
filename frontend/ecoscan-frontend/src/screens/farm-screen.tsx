@@ -20,6 +20,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import PageHeader from "@/components/page-header";
 import { EcoScanAPI, FarmStateResult, PlantedTree } from "@/services/api";
+import { AuthStorage } from "@/services/authStorage";
 
 export default function FarmScreen() {
   const router = useRouter();
@@ -36,7 +37,9 @@ export default function FarmScreen() {
 
   const fetchFarm = async () => {
     try {
-      const result = await EcoScanAPI.getFarmState(1);
+      const loggedInUser = await AuthStorage.getUser();
+      const userId = loggedInUser?.id || 1;
+      const result = await EcoScanAPI.getFarmState(userId);
       setFarmState(result);
     } catch (err) {
       console.error("Failed to fetch farm state:", err);

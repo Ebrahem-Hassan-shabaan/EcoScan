@@ -233,13 +233,6 @@ export const EcoScanAPI = {
     });
     if (!res.ok) throw new Error("Product scan failed");
     const scanData = await res.json();
-
-    await fetch(`${BASE_URL}/user/scan-success`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, carbon_kg: scanData.carbon_kg }),
-    });
-
     return scanData;
   },
 

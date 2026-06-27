@@ -6,6 +6,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI } from "@/services/api";
+import { AuthStorage } from "@/services/authStorage";
 
 export default function ScanScreen() {
   const [permission, requestPermission] = useCameraPermissions();
@@ -81,10 +82,13 @@ export default function ScanScreen() {
     setErrorMsg(null);
     try {
       let result;
+      const userObj = await AuthStorage.getUser();
+      const userId = userObj ? userObj.id : 1;
+
       if (scanMode === 'product') {
-        result = await EcoScanAPI.scanProductImage(photoBase64);
+        result = await EcoScanAPI.scanProductImage(photoBase64, userId);
       } else {
-        result = await EcoScanAPI.scanReceiptImage(photoBase64);
+        result = await EcoScanAPI.scanReceiptImage(photoBase64, userId);
       }
 
       router.replace({

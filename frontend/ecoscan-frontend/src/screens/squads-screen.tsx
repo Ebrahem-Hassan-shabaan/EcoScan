@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import PageHeader from "@/components/page-header";
 import { EcoScanAPI, SquadDetails, ChallengeProgressInfo } from "@/services/api";
+import { AuthStorage } from "@/services/authStorage";
 
 const rankColor = (rank: number) => {
   if (rank === 1) return colors.gold;
@@ -37,14 +38,18 @@ export default function SquadsScreen() {
   const [addUsernameInput, setAddUsernameInput] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
-  const userId = 1; // Simulated current user ID
+  const [userId, setUserId] = useState<number>(1);
 
   const loadData = async () => {
     try {
-      const res = await EcoScanAPI.getMySquad(userId);
+      const loggedInUser = await AuthStorage.getUser();
+      const activeId = loggedInUser?.id || 1;
+      setUserId(activeId);
+
+      const res = await EcoScanAPI.getMySquad(activeId);
       setSquads(res.squads || []);
       
-      const challengeRes = await EcoScanAPI.getChallengeProgress(userId);
+      const challengeRes = await EcoScanAPI.getChallengeProgress(activeId);
       setChallengeProgress(challengeRes);
     } catch (err) {
       console.error("Error loading squads screen data:", err);
@@ -260,14 +265,33 @@ export default function SquadsScreen() {
                 <ActivityIndicator color={colors.bgPrimary} size="small" />
               ) : (
                 <>
-                  <Ionicons 
-                    name={challengeProgress.completed ? "checkmark-circle" : "scan-circle-outline"} 
-                    size={16} 
-                    color={challengeProgress.completed ? colors.tierA : colors.bgPrimary} 
+                  <Ionicons
+                    name={challengeProgress.completed ? "checkmark-circle" : (() => {
+                      const n = (challengeProgress.challenge_name || '').toLowerCase();
+                      if (n.includes('local hero')) return "storefront-outline";
+                      if (n.includes('plastic')) return "leaf-outline";
+                      if (n.includes('commut')) return "bicycle-outline";
+                      if (n.includes('diet')) return "restaurant-outline";
+                      if (n.includes('consumer')) return "cube-outline";
+                      return "scan-circle-outline";
+                    })()}
+                    size={16}
+                    color={challengeProgress.completed ? colors.tierA : colors.bgPrimary}
                     style={{ marginRight: 6 }}
                   />
                   <Text style={[styles.challengeActionBtnText, challengeProgress.completed && { color: colors.tierA }]}>
-                    {challengeProgress.completed ? "Challenge Completed" : "Log Challenge Action (+1)"}
+                    {challengeProgress.completed
+                      ? "✅ Challenge Completed!"
+                      : (() => {
+                          const n = (challengeProgress.challenge_name || '').toLowerCase();
+                          if (n.includes('local hero'))    return "🇪🇬 I scanned an Egyptian product (+1/7)";
+                          if (n.includes('plastic'))       return "🍃 I chose a plastic-free item (+1/5)";
+                          if (n.includes('commut'))        return "🚴 I used eco-friendly transport today (+1/5)";
+                          if (n.includes('diet'))          return "🥗 I had a plant-based meal today (+1/5)";
+                          if (n.includes('consumer'))      return "🥤 I used a reusable container today (+1/10)";
+                          return `📋 Log action toward "${challengeProgress.challenge_name}" (+1)`;
+                        })()
+                    }
                   </Text>
                 </>
               )}

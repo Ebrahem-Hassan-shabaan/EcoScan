@@ -6,7 +6,7 @@ const { GoogleGenerativeAI } = require('@google/generative-ai');
 const { extractJson, callGroqChat } = require('../services/ai');
 
 // ─── Helper: توليد خطة اليوم عبر AI ──────────────────────────────────────────
-async function generateDailyPlan(activityType, details, retryDepth = 0) {
+async function generateDailyPlan(activityType, details, followUps = {}, retryDepth = 0) {
   if (retryDepth > 5) {
     return getMockPlan(activityType);
   }
@@ -16,10 +16,30 @@ async function generateDailyPlan(activityType, details, retryDepth = 0) {
 
   const prompt = `
 You are the Eco Twin Daily Planner for EcoScan, a carbon footprint app in Egypt.
-The user's plan for today: activity type = "${activityType}", details = "${details}".
+The user's plan:
+- Primary Activity: ${activityType}
+- Details: ${details}
+- Follow-up Q1 (Diet/Shopping scale): ${followUps.q1 || 'Not specified'}
+- Follow-up Q2 (Dinner/Cooking style): ${followUps.q2 || 'Not specified'}
+- Detail Q3 (Transport mode): ${followUps.q3 || 'Not specified'}
+- Detail Q4 (Packaging/Plastic choice): ${followUps.q4 || 'Not specified'}
+- Detail Q5 (Frequency/Routine): ${followUps.q5 || 'Not specified'}
 
-Generate a JSON response with exactly this schema:
+First, perform a deep-detail extraction and create an internal structured summary of the user's plan.
+Extract:
+1. Activity type
+2. Key items/materials involved
+3. Estimated carbon-relevant factors (transport mode, implied ingredients like meat/dairy, cooking method)
+4. Scale (number of people, frequency)
+
+Based on this extracted context, generate a JSON response with exactly this schema:
 {
+  "internal_summary": {
+    "activity_type": "...",
+    "key_items": "...",
+    "carbon_factors": "...",
+    "scale": "..."
+  },
   "summary": "Short 1-sentence summary of today's eco plan",
   "tasks": [
     {
@@ -76,7 +96,7 @@ Rules:
     const isQuota = err.message.includes('429') || err.message.toLowerCase().includes('quota');
     if (isQuota) {
       await markLimitReached('reasoning', activeKey.api_key);
-      return generateDailyPlan(activityType, details, retryDepth + 1);
+      return generateDailyPlan(activityType, details, followUps, retryDepth + 1);
     }
     return getMockPlan(activityType);
   }
@@ -84,6 +104,12 @@ Rules:
 
 function getMockPlan(activityType) {
   return {
+    internal_summary: {
+      activity_type: activityType,
+      key_items: 'mock shopping items',
+      carbon_factors: 'mock local transport',
+      scale: 'one-off plan'
+    },
     summary: `Here's your eco plan for a ${activityType} day in Cairo!`,
     tasks: [
       {
@@ -111,11 +137,11 @@ function getMockPlan(activityType) {
 }
 
 // POST /api/planner/generate
-// Body: { userId, activityType, details }
+// Body: { userId, activityType, details, followUps }
 router.post('/generate', async (req, res) => {
   try {
-    const { userId = 1, activityType = 'shopping', details = '' } = req.body || {};
-    const plan = await generateDailyPlan(activityType, details);
+    const { userId = 1, activityType = 'shopping', details = '', followUps = {} } = req.body || {};
+    const plan = await generateDailyPlan(activityType, details, followUps);
     res.json({ userId, plan });
   } catch (err) {
     console.error('[Planner] Generate error:', err.message);
@@ -124,12 +150,10 @@ router.post('/generate', async (req, res) => {
 });
 
 // POST /api/planner/complete
-// Body: { userId, taskId, selectedLevel }
-// يحفظ اختيار المستخدم، يمنح الكوينز، ويعيد ملخص اليوم
+// Body: { userId, completedTasks }
 router.post('/complete', async (req, res) => {
   try {
     const { userId = 1, completedTasks } = req.body || {};
-    // completedTasks: [{ taskId, selectedLevel, coins, carbon_saved_kg }]
 
     if (!Array.isArray(completedTasks) || completedTasks.length === 0) {
       return res.status(400).json({ error: 'completedTasks array is required' });
@@ -144,14 +168,68 @@ router.post('/complete', async (req, res) => {
     for (const task of completedTasks) {
       totalCoins += task.coins || 0;
       totalCarbonSaved += task.carbon_saved_kg || 0;
+
+      // Log each task into planner_logs for Carbon Passport impact tracking
+      if ((task.carbon_saved_kg || 0) > 0 || (task.coins || 0) > 0) {
+        try {
+          await run(
+            `INSERT INTO planner_logs (user_id, task_id, task_label, carbon_saved, coins_earned, level)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            [
+              userId,
+              String(task.id || ''),
+              task.task || task.description || 'Eco task',
+              task.carbon_saved_kg || 0,
+              task.coins || 0,
+              task.level || 'best',
+            ]
+          );
+        } catch (logErr) {
+          console.warn('[Planner] Could not log to planner_logs:', logErr.message);
+        }
+      }
     }
 
-    // منح الكوينز للمستخدم
+    const today = new Date().toISOString().slice(0, 10);
+
+    // 1️⃣ Record in user_streaks log
     if (totalCoins > 0) {
       await run(
-        'UPDATE users SET eco_coins = eco_coins + ? WHERE id = ?',
-        [totalCoins, userId]
+        `INSERT INTO user_streaks (user_id, log_date, coins_earned)
+         VALUES (?, ?, ?)
+         ON CONFLICT(user_id, log_date) DO UPDATE SET coins_earned = coins_earned + ?`,
+        [userId, today, totalCoins, totalCoins]
       );
+    }
+
+    // 2️⃣ Recalculate streak based on log activity history
+    const logs = await all(
+      `SELECT log_date FROM user_streaks WHERE user_id = ? ORDER BY log_date DESC LIMIT 30`,
+      [userId]
+    );
+
+    let newStreak = 0;
+    let checkDate = today;
+    for (const log of logs) {
+      if (log.log_date === checkDate) {
+        newStreak++;
+        const prev = new Date(checkDate);
+        prev.setDate(prev.getDate() - 1);
+        checkDate = prev.toISOString().slice(0, 10);
+      } else {
+        break;
+      }
+    }
+
+    // 3️⃣ Update users table with new dynamic streak and increased coins
+    await run(
+      'UPDATE users SET streak = ?, last_scan_date = ?, eco_coins = eco_coins + ? WHERE id = ?',
+      [newStreak, today, totalCoins, userId]
+    );
+
+    // 4️⃣ Update user points inside all of their joined squads
+    if (totalCoins > 0) {
+      await run('UPDATE squad_members SET points = points + ? WHERE user_id = ?', [totalCoins, userId]);
     }
 
     const updatedUser = await get(
@@ -172,6 +250,73 @@ router.post('/complete', async (req, res) => {
   } catch (err) {
     console.error('[Planner] Complete error:', err.message);
     res.status(500).json({ error: 'planner_complete_failed' });
+  }
+});
+
+// POST /api/planner/generate-dynamic-question
+// Body: { activitySelections, prePreparedAnswers, detailsText }
+router.post('/generate-dynamic-question', async (req, res) => {
+  try {
+    const { activitySelections = [], prePreparedAnswers = {}, detailsText = '' } = req.body || {};
+
+    const activeKey = await getApiKey('reasoning');
+    if (!activeKey) {
+      return res.json({
+        question: "What is your main green goal for this activity today?",
+        options: ["Minimize carbon footprint", "Avoid plastic waste", "Support local Egyptian brands", "Save energy & fuel"]
+      });
+    }
+
+    const prompt = `
+You are the Eco Twin Assistant. The user is planning their day.
+They selected these activities: ${activitySelections.join(', ')}.
+Details provided: "${detailsText}".
+Answers to standard questions:
+${Object.entries(prePreparedAnswers).map(([q, a]) => `- ${q}: ${a}`).join('\n')}
+
+Generate exactly ONE highly relevant, personalized follow-up question about details that would help evaluate their carbon footprint or sustainability today.
+Provide exactly 4 quick chip choices as answers.
+
+Return ONLY a valid JSON object matching this schema:
+{
+  "question": "The follow-up question",
+  "options": ["Choice 1", "Choice 2", "Choice 3", "Choice 4"]
+}
+Do not return any markdown or extra text.
+`;
+
+    let textResult;
+    if (activeKey.provider === 'groq') {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'Authorization': `Bearer ${activeKey.api_key}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: activeKey.model_name,
+          messages: [{ role: 'user', content: prompt }],
+          temperature: 0.5
+        })
+      });
+      const json = await response.json();
+      textResult = json.choices[0].message.content;
+    } else {
+      const genAI = new GoogleGenerativeAI(activeKey.api_key);
+      const model = genAI.getGenerativeModel({ model: activeKey.model_name });
+      const result = await model.generateContent([prompt]);
+      textResult = result.response.text();
+    }
+
+    const parsed = extractJson(textResult);
+    if (!parsed || !parsed.question || !Array.isArray(parsed.options)) {
+      throw new Error('Invalid dynamic question format');
+    }
+    await incrementUsage('reasoning', activeKey.api_key);
+    res.json(parsed);
+  } catch (err) {
+    console.error('[Dynamic Q] Error:', err.message);
+    res.json({
+      question: "What is your main green goal for this activity today?",
+      options: ["Minimize carbon footprint", "Avoid plastic waste", "Support local Egyptian brands", "Save energy & fuel"]
+    });
   }
 });
 
