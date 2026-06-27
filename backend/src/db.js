@@ -45,13 +45,58 @@ async function init() {
     carbon_kg REAL NOT NULL
   );`);
 
-  await run(`CREATE TABLE IF NOT EXISTS users (
+   await run(`CREATE TABLE IF NOT EXISTS users (
     id INTEGER PRIMARY KEY,
     name TEXT NOT NULL,
+    email TEXT UNIQUE,
+    password_hash TEXT,
+    email_verified INTEGER DEFAULT 0,
+    verification_token TEXT,
     streak INTEGER DEFAULT 0,
     last_scan_date TEXT,
     eco_coins INTEGER DEFAULT 0
   );`);
+
+  const userColumns = await all(`PRAGMA table_info(users);`);
+  const userColNames = userColumns.map(c => c.name);
+
+  if (!userColNames.includes('email')) {
+    try {
+      await run(`ALTER TABLE users ADD COLUMN email TEXT;`);
+      await run(`CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email);`);
+      console.log("[DB Migration] Added 'email' column to users table.");
+    } catch (err) {
+      console.warn("Could not add email column or unique index to users:", err.message);
+    }
+  }
+
+  if (!userColNames.includes('password_hash')) {
+    try {
+      await run(`ALTER TABLE users ADD COLUMN password_hash TEXT;`);
+      console.log("[DB Migration] Added 'password_hash' column to users table.");
+    } catch (err) {
+      console.warn("Could not add password_hash column to users:", err.message);
+    }
+  }
+
+  if (!userColNames.includes('email_verified')) {
+    try {
+      await run(`ALTER TABLE users ADD COLUMN email_verified INTEGER DEFAULT 0;`);
+      console.log("[DB Migration] Added 'email_verified' column to users table.");
+    } catch (err) {
+      console.warn("Could not add email_verified column to users:", err.message);
+    }
+  }
+
+  if (!userColNames.includes('verification_token')) {
+    try {
+      await run(`ALTER TABLE users ADD COLUMN verification_token TEXT;`);
+      console.log("[DB Migration] Added 'verification_token' column to users table.");
+    } catch (err) {
+      console.warn("Could not add verification_token column to users:", err.message);
+    }
+  }
+
 
   await run(`CREATE TABLE IF NOT EXISTS scans (
     id INTEGER PRIMARY KEY,
@@ -138,6 +183,50 @@ async function init() {
     planted_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY(user_id) REFERENCES users(id)
   );`);
+  // ─── Phase 2: Gamification Tables ────────────────────────────────────────
+
+
+  await run(`CREATE TABLE IF NOT EXISTS user_streaks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    log_date TEXT NOT NULL,
+    coins_earned INTEGER DEFAULT 0,
+    UNIQUE(user_id, log_date),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
+
+
+  await run(`CREATE TABLE IF NOT EXISTS user_challenges (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    challenge_id INTEGER NOT NULL,
+    joined_at TEXT DEFAULT (datetime('now')),
+    completed INTEGER DEFAULT 0,
+    completed_at TEXT,
+    UNIQUE(user_id, challenge_id),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    FOREIGN KEY(challenge_id) REFERENCES challenges(id)
+  );`);
+
+
+  await run(`CREATE TABLE IF NOT EXISTS user_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    plan TEXT DEFAULT 'free',
+    trial_start TEXT,
+    trial_end TEXT,
+    subscribed_at TEXT,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
+
+
+  const streakColumns = await all(`PRAGMA table_info(user_streaks);`);
+  const streakColNames = streakColumns.map(c => c.name);
+  if (!streakColNames.includes('coins_earned')) {
+    try {
+      await run(`ALTER TABLE user_streaks ADD COLUMN coins_earned INTEGER DEFAULT 0;`);
+    } catch (_) {}
+  }
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

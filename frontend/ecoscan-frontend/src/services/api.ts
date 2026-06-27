@@ -384,5 +384,47 @@ export const EcoScanAPI = {
       }
     }
     return scanData;
+  },
+  // ─── AUTH FUNCTIONS ───────────────────────────────────────────────────────
+
+  signup: async (name: string, email: string, password: string): Promise<{ token: string; user: any }> => {
+    const res = await fetch(`${BASE_URL}/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Signup failed');
+    return data;
+  },
+
+  login: async (email: string, password: string): Promise<{ token: string; user: any }> => {
+    const res = await fetch(`${BASE_URL}/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Login failed');
+    return data;
+  },
+
+  validateSession: async (token: string): Promise<{ user: any }> => {
+    const res = await fetch(`${BASE_URL}/auth/session`, {
+      headers: { 'Authorization': `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error('Session expired');
+    return data;
+  },
+
+  forgotPassword: async (email: string): Promise<{ message: string }> => {
+    const res = await fetch(`${BASE_URL}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email }),
+    });
+    return res.json();
   }
+
 };

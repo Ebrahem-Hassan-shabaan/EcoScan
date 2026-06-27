@@ -9,46 +9,49 @@ dotenv.config();
 const app = express();
 app.use(cors());
 app.use(morgan('dev'));
-app.use(express.json({ limit: '5mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 app.get('/', (req, res) => {
-  res.json({
-    status: 'success',
-    message: 'EcoScan Backend API is running',
-    version: '1.0.0'
-  });
+  res.json({ status: 'success', message: 'EcoScan Backend API is running', version: '2.0.0' });
 });
 
 app.get('/health', (req, res) => {
   res.json({ status: 'ok', timestamp: new Date() });
 });
 
-const scanRouter = require('./routes/scan');
-const userRouter = require('./routes/user');
-const farmRouter = require('./routes/farm');
+// ─── Routes ──────────────────────────────────────────────────────────────────
+const scanRouter      = require('./routes/scan');
+const userRouter      = require('./routes/user');
+const farmRouter      = require('./routes/farm');
 const leaderboardRouter = require('./routes/leaderboard');
 const challengeRouter = require('./routes/challenge');
 const redemptionRouter = require('./routes/redemption');
-const ocrRouter = require('./routes/ocr');
-const coachRouter = require('./routes/coach');
+const ocrRouter       = require('./routes/ocr');
+const coachRouter     = require('./routes/coach');
+const authRouter      = require('./routes/auth');
+const searchRouter    = require('./routes/search');
+const plannerRouter   = require('./routes/planner');
 
-app.use('/api/scan', scanRouter);
-app.use('/api/user', userRouter);
-app.use('/api/farm', farmRouter);
-app.use('/api/squads', leaderboardRouter);
-app.use('/api/challenge', challengeRouter);
+app.use('/api/scan',       scanRouter);
+app.use('/api/user',       userRouter);
+app.use('/api/farm',       farmRouter);
+app.use('/api/squads',     leaderboardRouter);
+app.use('/api/challenge',  challengeRouter);
 app.use('/api/redemption', redemptionRouter);
-app.use('/api/scan', ocrRouter);
-app.use('/api/coach', coachRouter);
+app.use('/api/scan',       ocrRouter);
+app.use('/api/coach',      coachRouter);
+app.use('/api/auth',       authRouter);
+app.use('/api/search',     searchRouter);
+app.use('/api/planner',    plannerRouter);
 
 const PORT = process.env.PORT || 4000;
 
 init().then(() => {
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`EcoScan backend running on http://localhost:${PORT}`);
+    console.log(`✅ EcoScan backend running on http://localhost:${PORT}`);
   });
 }).catch(err => {
-  console.error('Failed to initialize DB', err);
+  console.error('❌ Failed to initialize DB', err);
   process.exit(1);
 });
 
