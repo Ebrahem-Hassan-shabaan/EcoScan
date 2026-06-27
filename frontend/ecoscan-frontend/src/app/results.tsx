@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { StyleSheet, Text, View, ScrollView, TouchableOpacity, Linking, Alert, ActivityIndicator } from "react-native";
+import { StyleSheet, Text, View, ScrollView, TouchableOpacity, TouchableWithoutFeedback, Linking, Alert, ActivityIndicator } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fonts } from "@/theme/colors";
@@ -338,13 +338,14 @@ export default function ResultsScreen() {
                   <Text style={styles.altEquiv}>({alt.impact_equivalent})</Text>
 
                   {alt.affiliate_link ? (
-                    <TouchableOpacity
-                      style={styles.swapBtn}
-                      onPress={() => Linking.openURL(alt.affiliate_link)}
-                    >
-                      <Text style={styles.swapBtnText}>Buy Egyptian Alternative</Text>
-                      <Ionicons name="arrow-forward" size={14} color={colors.bgPrimary} />
-                    </TouchableOpacity>
+                   <TouchableOpacity
+  style={styles.swapBtn}
+  onPress={() => Alert.alert("Future Feature", "Ordering local alternatives directly will be available soon!")}
+>
+  <Text style={styles.swapBtnText}>Buy Egyptian Alternative (Coming Soon)</Text>
+  <Ionicons name="time-outline" size={16} color={colors.bgPrimary} />
+</TouchableOpacity>
+
                   ) : null}
                 </View>
               ))}
@@ -433,12 +434,13 @@ export default function ResultsScreen() {
                           
                           {item.alternative.affiliate_link ? (
                             <TouchableOpacity
-                              style={styles.altLinkBtn}
-                              onPress={() => Linking.openURL(item.alternative!.affiliate_link)}
-                            >
-                              <Text style={styles.altLinkText}>Order Local Alternative</Text>
-                              <Ionicons name="cart-outline" size={14} color={colors.bgPrimary} />
-                            </TouchableOpacity>
+  style={styles.altLinkBtn}
+  onPress={() => Alert.alert("Future Feature", "Ordering local alternatives directly will be available soon!")}
+>
+  <Text style={styles.altLinkText}>Order Local Alternative (Coming Soon)</Text>
+  <Ionicons name="time-outline" size={16} color={colors.bgPrimary} />
+</TouchableOpacity>
+
                           ) : null}
                         </View>
                       ) : (
@@ -476,8 +478,13 @@ export default function ResultsScreen() {
 
     {/* Celebration Overlay Modal */}
     {showCelebration && (
-      <View style={styles.celebrationOverlay}>
-        <View style={styles.celebrationCard}>
+      <TouchableOpacity 
+        style={styles.celebrationOverlay}
+        activeOpacity={1}
+        onPress={() => router.back()}
+      >
+        <TouchableWithoutFeedback>
+          <View style={styles.celebrationCard}>
           {/* Dynamic floating leaves decoration */}
           <Ionicons name="leaf" size={24} color={colors.tierA} style={[styles.floatingLeaf, { top: 40, left: 30 }]} />
           <Ionicons name="leaf" size={16} color={colors.gold} style={[styles.floatingLeaf, { top: 80, right: 40 }]} />
@@ -517,8 +524,9 @@ export default function ResultsScreen() {
               </View>
             )}
           </TouchableOpacity>
-        </View>
-      </View>
+          </View>
+        </TouchableWithoutFeedback>
+      </TouchableOpacity>
     )}
   </View>
 );
