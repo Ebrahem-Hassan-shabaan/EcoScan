@@ -417,6 +417,131 @@ export default function PlannerScreen() {
       setDynamicQuestionLoading(false);
     }
   };
+  // دالة ذكية ومجانية (بدون API) لتحليل النص وتوليد الخطة بقاموس ضخم جداً (عربي + إنجليزي)
+  const generateSmartPlan = () => {
+    if (selectedActivities.length === 0 && !details.trim()) {
+      Alert.alert('Alert', 'Please select at least one activity or type your plan!');
+      return;
+    }
+
+    setLoading(true);
+    const text = details.toLowerCase();
+    const tasks = [];
+
+    const isTopicActive = (chipName: string, keywords: string[]) => {
+      const hasChip = selectedActivities.some(a => a.includes(chipName));
+      const hasKeyword = keywords.some(kw => text.includes(kw));
+      return hasChip || hasKeyword;
+    };
+
+    // 0. التصرفات السلبية والنفايات
+    if (isTopicActive('None', ['burn', 'plastic', 'trash', 'fire', 'throw', 'rubbish', 'waste', 'litter', 'هولع', 'بلاستيك', 'حرق', 'زبالة', 'ارمي', 'ولع', 'قمامة', 'كيس', 'نار', 'اوساخ', 'مخلفات', 'رمي'])) {
+      tasks.push({
+        id: Date.now() + 0,
+        task: 'Waste Management Alert ⚠️',
+        category: 'energy',
+        options: [
+          { level: 'baseline', description: 'Dispose of waste unsafely (Harmful)', carbon_kg: 10.0, coins: 0 },
+          { level: 'best', description: 'Recycle safely & avoid burning', carbon_kg: 0.0, coins: 25 }
+        ]
+      });
+    }
+
+    // 1. الشغل والمواصلات (Work / Commuting)
+    if (isTopicActive('Work', ['work', 'office', 'meeting', 'job', 'شغل', 'عمل', 'مكتب', 'اجتماع', 'مدير', 'شركة']) || 
+        isTopicActive('Commuting', ['commute', 'drive', 'travel', 'car', 'bus', 'train', 'uber', 'taxi', 'metro', 'ride', 'مواصلات', 'عربية', 'سيارة', 'طريق', 'سفر', 'سواقة', 'اسوق', 'مترو', 'اتوبيس', 'ميكروباص', 'اوبر', 'تاكسي', 'قطار'])) {
+      tasks.push({
+        id: Date.now() + 1,
+        task: 'Eco-Friendly Commute',
+        category: 'transport',
+        options: [
+          { level: 'baseline', description: 'Take private car/taxi (Solo)', carbon_kg: 5.0, coins: 5 },
+          { level: 'moderate', description: 'Carpool with others', carbon_kg: 2.5, coins: 10 },
+          { level: 'best', description: 'Use Metro/Public Transit/Walk', carbon_kg: 0.5, coins: 20 }
+        ]
+      });
+    }
+
+    // 2. الجيم والتمرين (Gym / Workout)
+    if (isTopicActive('Gym', ['gym', 'workout', 'exercise', 'train', 'fitness', 'running', 'run', 'jogging', 'sport', 'lifting', 'جيم', 'تمرين', 'رياضة', 'عضلات', 'تدريب', 'لياقة', 'جري', 'اجري', 'كورة', 'كرة', 'نادي', 'ماتش', 'سباحة'])) {
+      tasks.push({
+        id: Date.now() + 2,
+        task: 'Green Workout',
+        category: 'energy',
+        options: [
+          { level: 'baseline', description: 'Buy a plastic water bottle', carbon_kg: 0.5, coins: 5 },
+          { level: 'best', description: 'Bring a reusable insulated flask', carbon_kg: 0.0, coins: 15 }
+        ]
+      });
+    }
+
+    // 3. التسوق والمشتريات (Shopping)
+    if (isTopicActive('Shopping', ['shop', 'buy', 'mall', 'grocery', 'supermarket', 'clothes', 'shoes', 'market', 'store', 'تسوق', 'شراء', 'اشتري', 'مول', 'سوبر ماركت', 'بقالة', 'هدوم', 'ملابس', 'جزمة', 'حذاء', 'سوق', 'كارفور', 'محل'])) {
+      tasks.push({
+        id: Date.now() + 3,
+        task: 'Sustainable Shopping',
+        category: 'shopping',
+        options: [
+          { level: 'baseline', description: 'Use multiple store plastic bags', carbon_kg: 0.3, coins: 5 },
+          { level: 'best', description: 'Bring reusable cloth bags', carbon_kg: 0.0, coins: 15 }
+        ]
+      });
+    }
+
+    // 4. الطبخ، الأكل، والمطاعم (Cooking / Cafe)
+    if (isTopicActive('Cooking', ['cook', 'food', 'eat', 'dinner', 'lunch', 'breakfast', 'meat', 'chicken', 'beef', 'grill', 'طبخ', 'اكل', 'طعام', 'غدا', 'عشا', 'فطار', 'هاكل', 'لحمة', 'فراخ', 'سمك', 'شوي', 'فحم']) || 
+        isTopicActive('Cafe', ['cafe', 'coffee', 'restaurant', 'drink', 'tea', 'كافيه', 'قهوة', 'مطعم', 'شاي', 'عصير', 'شرب', 'اشرب'])) {
+      tasks.push({
+        id: Date.now() + 4,
+        task: 'Eco Meal Prep & Dining',
+        category: 'food',
+        options: [
+          { level: 'baseline', description: 'Meat-heavy meal or single-use cups', carbon_kg: 4.0, coins: 5 },
+          { level: 'moderate', description: 'Chicken/fish or dine-in ceramic', carbon_kg: 2.0, coins: 10 },
+          { level: 'best', description: 'Plant-based meal or reusable cup', carbon_kg: 0.5, coins: 20 }
+        ]
+      });
+    }
+    
+    // 5. قعدة البيت أو الخروج للحدائق (Home / Outdoor)
+    if (isTopicActive('Home', ['home', 'stay', 'sleep', 'rest', 'watch', 'tv', 'بيت', 'منزل', 'نوم', 'هنام', 'قاعد', 'راحة', 'تلفزيون', 'فيلم']) || 
+        isTopicActive('Outdoor', ['park', 'walk', 'outside', 'garden', 'friends', 'chill', 'حديقة', 'جنينة', 'خروج', 'مشي', 'بره', 'صحابي', 'فسحة'])) {
+      tasks.push({
+        id: Date.now() + 5,
+        task: 'General Green Habits',
+        category: 'energy',
+        options: [
+          { level: 'baseline', description: 'Leave AC & lights on all day', carbon_kg: 6.0, coins: 5 },
+          { level: 'best', description: 'Use natural ventilation & turn off unused lights', carbon_kg: 1.0, coins: 15 }
+        ]
+      });
+    }
+
+    // 6. الخطة الافتراضية لو مفيش أي كلمة اتعرف عليها
+    if (tasks.length === 0) {
+      tasks.push({
+        id: Date.now() + 6,
+        task: 'Daily Eco Check',
+        category: 'energy',
+        options: [
+          { level: 'baseline', description: 'Normal energy & water usage', carbon_kg: 6.0, coins: 5 },
+          { level: 'best', description: 'Conserve water & electricity today', carbon_kg: 1.0, coins: 15 }
+        ]
+      });
+    }
+
+    const newPlan = {
+      summary: `Here is your smart eco-plan based on your inputs! (Offline Mode)`,
+      tasks: tasks
+    };
+
+    setPlan(newPlan as any);
+    AsyncStorage.setItem('eco_plan_data', JSON.stringify(newPlan));
+    AsyncStorage.setItem('eco_plan_time', String(Date.now()));
+    
+    setStep(5);
+    setLoading(false);
+  };
 
   const generatePlan = async () => {
     if (!dynamicAnswer) {
@@ -568,7 +693,18 @@ export default function PlannerScreen() {
       <Stack.Screen options={{ headerShown: false }} />
       
       <View style={styles.header}>
-        <BackButton />
+        <TouchableOpacity 
+          onPress={() => {
+            if (step === 5) {
+              setStep(1);
+            } else {
+              router.replace('/');
+            }
+          }} 
+          style={{ padding: 8 }}
+        >
+          <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+        </TouchableOpacity>
         <Text style={styles.headerTitle}>AI Eco Planner</Text>
         <View style={{ width: 44 }} />
       </View>
@@ -608,13 +744,22 @@ export default function PlannerScreen() {
               multiline
             />
 
-            <TouchableOpacity
-              style={[styles.navBtn, selectedActivities.length === 0 && styles.btnDisabled]}
-              onPress={handleTransitionToStep2}
-            >
-              <Text style={styles.navBtnText}>Next Step</Text>
-              <Ionicons name="arrow-forward" size={18} color={colors.bgPrimary} />
-            </TouchableOpacity>
+           <TouchableOpacity
+  style={[styles.navBtn, (selectedActivities.length === 0 && !details.trim()) && styles.btnDisabled]}
+  onPress={generateSmartPlan}
+  disabled={(selectedActivities.length === 0 && !details.trim()) || loading}
+>
+  {loading ? (
+    <ActivityIndicator color={colors.bgPrimary} />
+  ) : (
+    <>
+      <Text style={styles.navBtnText}>Generate My Plan 🚀</Text>
+      <Ionicons name="sparkles" size={18} color={colors.bgPrimary} />
+    </>
+  )}
+</TouchableOpacity>
+
+
           </View>
         )}
 
