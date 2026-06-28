@@ -1,5 +1,12 @@
 import { useState, useEffect } from "react";
-import { View, Text, StyleSheet, Image, ActivityIndicator, Dimensions } from "react-native";
+import {
+  View,
+  Text,
+  StyleSheet,
+  Image,
+  ActivityIndicator,
+  Dimensions,
+} from "react-native";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, FarmStateResult } from "@/services/api";
@@ -29,7 +36,7 @@ export default function ImpactBanner() {
 
       const farm = await EcoScanAPI.getFarmState(userId);
       setFarmState(farm);
-      
+
       const user = await EcoScanAPI.getUserStats(userId);
       setUserName(user.user.name);
     } catch (err) {
@@ -62,7 +69,6 @@ export default function ImpactBanner() {
     );
   }
 
-
   return (
     <View style={styles.outerWrap}>
       {/* Background card */}
@@ -70,9 +76,16 @@ export default function ImpactBanner() {
         <View style={styles.contentColumn}>
           {/* Header Tier Info */}
           <View style={styles.topRow}>
-            <Ionicons name="leaf" size={14} color={colors.bgPrimary} style={{ marginRight: 2 }} />
+            <Ionicons
+              name="leaf"
+              size={14}
+              color={colors.bgPrimary}
+              style={{ marginRight: 2 }}
+            />
             <Text style={styles.scoreText}>
-              {farmState ? `Tier ${farmState.total_carbon_scanned <= 20 ? 'A' : farmState.total_carbon_scanned <= 50 ? 'B' : 'C'} — ${farmState.tier}` : 'Tier A — Green Pioneer'}
+              {farmState
+                ? `Tier ${farmState.total_carbon_scanned <= 20 ? "A" : farmState.total_carbon_scanned <= 50 ? "B" : "C"} — ${farmState.tier}`
+                : "Tier A — Green Pioneer"}
             </Text>
           </View>
 
@@ -80,7 +93,12 @@ export default function ImpactBanner() {
           <View style={styles.statsGrid}>
             {/* Streak stat */}
             <View style={styles.statCard}>
-              <View style={[styles.iconContainer, { backgroundColor: "rgba(232, 137, 63, 0.15)" }]}>
+              <View
+                style={[
+                  styles.iconContainer,
+                  { backgroundColor: "rgba(232, 137, 63, 0.15)" },
+                ]}
+              >
                 <Ionicons name="flame" size={15} color={colors.flame} />
               </View>
               <Text style={[styles.statNumber, { color: colors.flame }]}>
@@ -91,7 +109,12 @@ export default function ImpactBanner() {
 
             {/* Eco Coins stat */}
             <View style={styles.statCard}>
-              <View style={[styles.iconContainer, { backgroundColor: "rgba(232, 196, 106, 0.15)" }]}>
+              <View
+                style={[
+                  styles.iconContainer,
+                  { backgroundColor: "rgba(232, 196, 106, 0.15)" },
+                ]}
+              >
                 <Ionicons name="leaf" size={15} color={colors.gold} />
               </View>
               <Text style={[styles.statNumber, { color: colors.gold }]}>
@@ -102,7 +125,12 @@ export default function ImpactBanner() {
 
             {/* Impact stat */}
             <View style={styles.statCard}>
-              <View style={[styles.iconContainer, { backgroundColor: "rgba(127, 176, 105, 0.15)" }]}>
+              <View
+                style={[
+                  styles.iconContainer,
+                  { backgroundColor: "rgba(127, 176, 105, 0.15)" },
+                ]}
+              >
                 <Ionicons name="earth" size={15} color={colors.tierA} />
               </View>
               <Text style={[styles.statNumber, { color: colors.tierA }]}>
@@ -113,7 +141,12 @@ export default function ImpactBanner() {
 
             {/* Challenges stat */}
             <View style={styles.statCard}>
-              <View style={[styles.iconContainer, { backgroundColor: "rgba(127, 176, 105, 0.15)" }]}>
+              <View
+                style={[
+                  styles.iconContainer,
+                  { backgroundColor: "rgba(127, 176, 105, 0.15)" },
+                ]}
+              >
                 <Ionicons name="trophy" size={15} color={colors.tierA} />
               </View>
               <Text style={[styles.statNumber, { color: colors.tierA }]}>
@@ -132,7 +165,9 @@ export default function ImpactBanner() {
             <View>
               <Text style={styles.clientName}>{userName}</Text>
               <Text style={styles.clientRole}>
-                {farmState?.streak ? `${farmState.streak}-day streak` : 'Active member'}
+                {farmState?.streak
+                  ? `${farmState.streak}-day streak`
+                  : "Active member"}
               </Text>
             </View>
           </View>
@@ -173,7 +208,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.sage,
     borderRadius: 22,
     paddingHorizontal: 20,
-    paddingVertical: isProMax ? 26 : 20,
+    paddingVertical: isProMax ? 40 : 35,
     minHeight: CARD_HEIGHT,
     flexDirection: "row",
   },

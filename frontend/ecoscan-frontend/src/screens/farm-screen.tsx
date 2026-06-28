@@ -10,6 +10,15 @@ import {
   Linking,
   Dimensions,
 } from "react-native";
+import Svg, {
+  Polygon,
+  Rect,
+  Ellipse,
+  Defs,
+  RadialGradient,
+  Stop,
+  G,
+} from "react-native-svg";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter, useNavigation } from "expo-router";
 import {
@@ -23,121 +32,330 @@ import PageHeader from "@/components/page-header";
 import { EcoScanAPI, FarmStateResult, PlantedTree } from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
 
+// ─── Grid config ──────────────────────────────────────────────────────────────
 const { width: SCREEN_W } = Dimensions.get("window");
+const PADDING = 20;
+const GRID_COLS = 4;
+const GRID_ROWS = 4;
 
-// ─── Isometric tile config ────────────────────────────────────────────────────
-const GRID_COLS = 5;
-const GRID_ROWS = 5;
-const TILE_W = 60;
-const TILE_H = 34;
-const ISO_GRID_W = SCREEN_W - 40;
-const ISO_OFFSET_X = ISO_GRID_W / 2;
-const ISO_OFFSET_Y = 80;
+// Tile half-widths in the isometric projection
+// tw = full tile width, th = full tile height (tw * 0.5 = classic iso ratio)
+const TW = Math.floor(((SCREEN_W - PADDING * 2) / (GRID_COLS + GRID_ROWS)) * 2); // ~60
+const TH = Math.floor(TW * 0.5); // ~30
+const WALL_H = Math.floor(TH * 0.8); // wall depth
 
-function isoProject(col: number, row: number) {
-  const x = ISO_OFFSET_X + (col - row) * (TILE_W / 2);
-  const y = ISO_OFFSET_Y + (col + row) * (TILE_H / 2);
-  return { x, y };
+// Tree SVG size — square, sits centred on each tile's top face
+const TREE_W = TW - 4;
+const TREE_H = Math.floor(TREE_W * 1.5);
+
+// Canvas: centre the diamond grid horizontally
+const ISO_CANVAS_W = SCREEN_W - PADDING * 2;
+// Centre anchor so col=0,row=0 lands at top-centre of the diamond
+const ORIGIN_X = ISO_CANVAS_W / 2;
+const ORIGIN_Y = TREE_H + 4; // leave room for trees above first row
+
+// Total canvas height
+const ISO_CANVAS_H = ORIGIN_Y + (GRID_COLS + GRID_ROWS) * (TH / 2) + WALL_H + 8;
+
+// Project col,row → pixel centre of the top face of that tile
+function iso(col: number, row: number) {
+  return {
+    cx: ORIGIN_X + (col - row) * (TW / 2),
+    cy: ORIGIN_Y + (col + row) * (TH / 2),
+  };
 }
 
-const ISO_GRID_HEIGHT =
-  ISO_OFFSET_Y + (GRID_COLS + GRID_ROWS) * (TILE_H / 2) + 80;
+// ─── One iso tile as a single SVG ────────────────────────────────────────────
+// All geometry in one SVG so nothing misaligns.
+// viewBox origin = top-left of bounding box around the full tile + tree.
+//
+// Top face: diamond with corners at
+//   top    (cx, cy - TH/2)
+//   right  (cx + TW/2, cy)
+//   bottom (cx, cy + TH/2)
+//   left   (cx - TW/2, cy)
+//
+// Left wall: parallelogram below left half of top face
+// Right wall: parallelogram below right half of top face
 
-// ─── Badge definitions ─────────────────────────────────────────────────────────
-type Badge = {
-  id: string;
-  name: string;
-  description: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
-  bgColor: string;
-  requirement: string;
-  coinCost?: number;
-  unlocked: boolean;
-};
+const TILE_TOP = "#1e3d2c";
+const TILE_LEFT = "#142d1f";
+const TILE_RIGHT = "#0e2016";
+const TILE_EMPTY_TOP = "#0f1f16";
+const TILE_EMPTY_LEFT = "#0a1610";
+const TILE_EMPTY_RIGHT = "#07100c";
+const TILE_NEXT_TOP = "#1e3028";
+const BORDER = "#2d5438";
 
-function getBadges(farmState: FarmStateResult | null): Badge[] {
-  const coins = farmState?.eco_coins ?? 0;
-  const trees = farmState?.trees_planted ?? 0;
-  const streak = farmState?.streak ?? 0;
-  const challenges = farmState?.challenges_joined ?? 0;
+// ─── SVG Trees ───────────────────────────────────────────────────────────────
+function SaplingTree({ w, h }: { w: number; h: number }) {
+  const c = "#d4a843";
+  return (
+    <Svg width={w} height={h} viewBox="0 0 60 90">
+      <Defs>
+        <RadialGradient id="s1" cx="38%" cy="35%" r="55%">
+          <Stop offset="0%" stopColor="#fff" stopOpacity={0.22} />
+          <Stop offset="100%" stopColor={c} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      {/* shadow */}
+      <Ellipse cx="30" cy="84" rx="13" ry="4" fill="rgba(0,0,0,0.3)" />
+      {/* trunk */}
+      <Rect x="26" y="54" width="8" height="30" rx="3" fill="#5c3d1e" />
+      <Rect
+        x="28"
+        y="54"
+        width="3"
+        height="28"
+        rx="1.5"
+        fill="rgba(255,255,255,0.09)"
+      />
+      {/* crown */}
+      <Ellipse cx="30" cy="44" rx="18" ry="16" fill={c} />
+      <Ellipse cx="30" cy="44" rx="18" ry="16" fill="url(#s1)" />
+      <Ellipse cx="30" cy="56" rx="15" ry="5" fill="rgba(0,0,0,0.12)" />
+    </Svg>
+  );
+}
 
+function YoungSvg({ w, h }: { w: number; h: number }) {
+  const c = "#7dc95e";
+  const d = "#4e9a35";
+  return (
+    <Svg width={w} height={h} viewBox="0 0 60 90">
+      <Defs>
+        <RadialGradient id="y1" cx="36%" cy="28%" r="54%">
+          <Stop offset="0%" stopColor="#fff" stopOpacity={0.2} />
+          <Stop offset="100%" stopColor={c} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx="30" cy="85" rx="14" ry="4" fill="rgba(0,0,0,0.3)" />
+      <Rect x="25" y="52" width="10" height="33" rx="4" fill="#5c3d1e" />
+      <Rect
+        x="27"
+        y="52"
+        width="4"
+        height="31"
+        rx="2"
+        fill="rgba(255,255,255,0.09)"
+      />
+      {/* bottom tier */}
+      <Ellipse cx="30" cy="56" rx="24" ry="10" fill={d} />
+      {/* mid tier */}
+      <Ellipse cx="30" cy="44" rx="20" ry="14" fill={c} />
+      <Ellipse cx="30" cy="44" rx="20" ry="14" fill="url(#y1)" />
+      {/* top */}
+      <Ellipse cx="30" cy="28" rx="13" ry="12" fill={c} />
+      <Ellipse cx="26" cy="22" rx="5" ry="4" fill="rgba(255,255,255,0.18)" />
+    </Svg>
+  );
+}
+
+function MatureSvg({ w, h }: { w: number; h: number }) {
+  const c = "#5db848";
+  const d = "#3a7a28";
+  const m = "#4da038";
+  return (
+    <Svg width={w} height={h} viewBox="0 0 60 90">
+      <Defs>
+        <RadialGradient id="m1" cx="33%" cy="20%" r="50%">
+          <Stop offset="0%" stopColor="#fff" stopOpacity={0.18} />
+          <Stop offset="100%" stopColor={c} stopOpacity={0} />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx="30" cy="85" rx="16" ry="4.5" fill="rgba(0,0,0,0.32)" />
+      <Rect x="23" y="54" width="14" height="31" rx="5" fill="#4a3010" />
+      <Rect
+        x="26"
+        y="54"
+        width="5"
+        height="29"
+        rx="2"
+        fill="rgba(255,255,255,0.07)"
+      />
+      {/* 3 pine layers */}
+      <Polygon points="30,58 4,76 56,76" fill={d} />
+      <Polygon points="30,44 8,64 52,64" fill={m} />
+      <Polygon points="30,28 12,50 48,50" fill={c} />
+      <Polygon points="30,28 12,50 48,50" fill="url(#m1)" />
+      {/* peak */}
+      <Ellipse cx="30" cy="27" rx="9" ry="8" fill={c} />
+      <Ellipse cx="26" cy="22" rx="4" ry="3.5" fill="rgba(255,255,255,0.22)" />
+    </Svg>
+  );
+}
+
+// ─── The full tile: one big SVG with top face + walls + tree ─────────────────
+type CellData = { tree: PlantedTree | null; isEmpty: boolean; isNext: boolean };
+
+function IsoTileSvg({
+  cell,
+  cx,
+  cy,
+  onPress,
+}: {
+  cell: CellData;
+  cx: number;
+  cy: number;
+  onPress: () => void;
+}) {
+  // All coordinates relative to the SVG canvas origin (0,0 = top-left)
+  // We draw the tile top face centred at (cx, cy) within the big canvas SVG.
+  // Top-face diamond corners:
+  const top = { x: cx, y: cy - TH / 2 };
+  const right = { x: cx + TW / 2, y: cy };
+  const bot = { x: cx, y: cy + TH / 2 };
+  const left = { x: cx - TW / 2, y: cy };
+
+  // Wall bottom corners (drop straight down by WALL_H)
+  const botL = { x: left.x, y: left.y + WALL_H };
+  const botB = { x: bot.x, y: bot.y + WALL_H };
+  const botR = { x: right.x, y: right.y + WALL_H };
+
+  const topCol = cell.isEmpty
+    ? TILE_EMPTY_TOP
+    : cell.isNext
+      ? TILE_NEXT_TOP
+      : TILE_TOP;
+  const leftCol = cell.isEmpty ? TILE_EMPTY_LEFT : TILE_LEFT;
+  const rightCol = cell.isEmpty ? TILE_EMPTY_RIGHT : TILE_RIGHT;
+
+  return (
+    <G onPress={onPress}>
+      {/* Left wall */}
+      <Polygon
+        points={`${left.x},${left.y} ${bot.x},${bot.y} ${botB.x},${botB.y} ${botL.x},${botL.y}`}
+        fill={leftCol}
+        stroke={BORDER}
+        strokeWidth="0.6"
+      />
+      {/* Right wall */}
+      <Polygon
+        points={`${bot.x},${bot.y} ${right.x},${right.y} ${botR.x},${botR.y} ${botB.x},${botB.y}`}
+        fill={rightCol}
+        stroke={BORDER}
+        strokeWidth="0.6"
+      />
+      {/* Top face — drawn last so it's on top */}
+      <Polygon
+        points={`${top.x},${top.y} ${right.x},${right.y} ${bot.x},${bot.y} ${left.x},${left.y}`}
+        fill={topCol}
+        stroke={BORDER}
+        strokeWidth="0.8"
+      />
+      {/* Next slot marker */}
+      {cell.isNext && (
+        <>
+          <Ellipse
+            cx={cx}
+            cy={cy}
+            rx={TW / 3 - 4}
+            ry={TH / 3 - 3}
+            fill="none"
+            stroke={colors.gold}
+            strokeWidth="1"
+            strokeDasharray="4,3"
+          />
+          {/* plus icon — small, relative to tile size */}
+          <Rect
+            x={cx - 1}
+            y={cy - TH * 0.14}
+            width={2}
+            height={TH * 0.28}
+            rx={1}
+            fill={colors.gold}
+            opacity={0.45}
+          />
+          <Rect
+            x={cx - TH * 0.14}
+            y={cy - 1}
+            width={TH * 0.28}
+            height={2}
+            rx={1}
+            fill={colors.gold}
+            opacity={0.45}
+          />
+        </>
+      )}
+    </G>
+  );
+}
+
+// ─── Badges / Upgrades (unchanged) ───────────────────────────────────────────
+function getBadges(f: FarmStateResult | null) {
+  const coins = f?.eco_coins ?? 0,
+    trees = f?.trees_planted ?? 0,
+    streak = f?.streak ?? 0,
+    challenges = f?.challenges_joined ?? 0,
+    scanned = f?.total_carbon_scanned ?? 0;
   return [
     {
       id: "first_scan",
       name: "First Scan",
-      description: "Completed your first product scan.",
-      icon: "camera",
+      icon: "camera" as const,
       color: colors.gold,
       bgColor: "rgba(232,196,106,0.12)",
       requirement: "Scan 1 product",
-      unlocked: (farmState?.total_carbon_scanned ?? 0) > 0,
+      unlocked: scanned > 0,
     },
     {
-      id: "sapling_starter",
+      id: "sapling",
       name: "Sapling Starter",
-      description: "Planted your very first tree.",
-      icon: "leaf-outline",
+      icon: "leaf-outline" as const,
       color: colors.sageLight,
       bgColor: "rgba(168,194,160,0.12)",
       requirement: "Plant 1 tree",
       unlocked: trees >= 1,
     },
     {
-      id: "green_streak",
+      id: "streak7",
       name: "Green Streak",
-      description: "Maintained a 7-day eco streak.",
-      icon: "flame",
+      icon: "flame" as const,
       color: colors.flame,
       bgColor: "rgba(232,137,63,0.12)",
       requirement: "7-day streak",
       unlocked: streak >= 7,
     },
     {
-      id: "coin_collector",
+      id: "coins100",
       name: "Coin Collector",
-      description: "Accumulated 100 Eco Coins.",
-      icon: "star",
+      icon: "star" as const,
       color: colors.gold,
       bgColor: "rgba(232,196,106,0.12)",
-      requirement: "Earn 100 Eco Coins",
+      requirement: "Earn 100 coins",
       unlocked: coins >= 100,
     },
     {
-      id: "forest_builder",
+      id: "forest5",
       name: "Forest Builder",
-      description: "Planted 5 or more trees in your farm.",
-      icon: "partly-sunny",
+      icon: "partly-sunny" as const,
       color: colors.tierA,
       bgColor: "rgba(127,176,105,0.12)",
       requirement: "Plant 5 trees",
       unlocked: trees >= 5,
     },
     {
-      id: "squad_leader",
+      id: "squad3",
       name: "Squad Leader",
-      description: "Joined 3 or more green challenges.",
-      icon: "people",
+      icon: "people" as const,
       color: colors.sage,
       bgColor: "rgba(143,168,136,0.12)",
       requirement: "Join 3 challenges",
       unlocked: challenges >= 3,
     },
     {
-      id: "eco_veteran",
+      id: "streak30",
       name: "Eco Veteran",
-      description: "Kept a 30-day streak going.",
-      icon: "ribbon",
+      icon: "ribbon" as const,
       color: "#c9a44f",
       bgColor: "rgba(201,164,79,0.12)",
       requirement: "30-day streak",
       unlocked: streak >= 30,
     },
     {
-      id: "carbon_crusher",
+      id: "forest10",
       name: "Carbon Crusher",
-      description: "Planted 10 trees, making a real-world difference.",
-      icon: "earth",
+      icon: "earth" as const,
       color: colors.tierA,
       bgColor: "rgba(127,176,105,0.12)",
       requirement: "Plant 10 trees",
@@ -146,22 +364,12 @@ function getBadges(farmState: FarmStateResult | null): Badge[] {
   ];
 }
 
-// ─── Upgrades ─────────────────────────────────────────────────────────────────
-type Upgrade = {
-  id: string;
-  name: string;
-  description: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  coinCost: number;
-  benefit: string;
-};
-
-const UPGRADES: Upgrade[] = [
+const UPGRADES = [
   {
     id: "fertiliser",
     name: "Eco Fertiliser",
     description: "Boosts growth speed of all saplings by 20%.",
-    icon: "flask-outline",
+    icon: "flask-outline" as const,
     coinCost: 50,
     benefit: "+20% growth speed",
   },
@@ -169,7 +377,7 @@ const UPGRADES: Upgrade[] = [
     id: "solar",
     name: "Solar Panel",
     description: "Generates 5 bonus Eco Coins per scan.",
-    icon: "sunny-outline",
+    icon: "sunny-outline" as const,
     coinCost: 120,
     benefit: "+5 coins per scan",
   },
@@ -177,7 +385,7 @@ const UPGRADES: Upgrade[] = [
     id: "rain",
     name: "Rain Collector",
     description: "Extends your streak grace period by 1 day.",
-    icon: "rainy-outline",
+    icon: "rainy-outline" as const,
     coinCost: 80,
     benefit: "+1 day streak grace",
   },
@@ -185,52 +393,24 @@ const UPGRADES: Upgrade[] = [
     id: "rare_seed",
     name: "Rare Seed Pack",
     description: "Unlocks rare tree species for your farm.",
-    icon: "sparkles",
+    icon: "sparkles" as const,
     coinCost: 200,
     benefit: "Rare tree species",
   },
 ];
 
-// ─── Isometric tile tree renderer ─────────────────────────────────────────────
-type TreeCellData = {
-  tree: PlantedTree | null;
-  isEmpty: boolean;
-  isNext: boolean;
-};
+type FarmScreenProps = { viewUserId?: number; viewUserName?: string };
 
-function getTreeColor(tree: PlantedTree | null) {
-  if (!tree) return colors.border;
-  const stage = tree.growth_stage || "sapling";
-  if (stage === "mature") return colors.tierA;
-  if (stage === "young") return colors.sage;
-  return colors.gold;
-}
-
-function getTreeHeight(tree: PlantedTree | null) {
-  if (!tree) return 0;
-  const stage = tree.growth_stage || "sapling";
-  if (stage === "mature") return 30;
-  if (stage === "young") return 20;
-  return 12;
-}
-
-function getTreeIcon(tree: PlantedTree | null): keyof typeof Ionicons.glyphMap {
-  if (!tree) return "add-outline";
-  const stage = tree.growth_stage || "sapling";
-  if (stage === "mature") return "partly-sunny";
-  if (stage === "young") return "leaf";
-  return "leaf-outline";
-}
-
-// ─── Component ────────────────────────────────────────────────────────────────
-export default function FarmScreen() {
+export default function FarmScreen({
+  viewUserId,
+  viewUserName,
+}: FarmScreenProps) {
   const router = useRouter();
   const navigation = useNavigation();
   const [fontsLoaded] = useFonts({
     PlayfairDisplay_700Bold,
     PlayfairDisplay_400Regular,
   });
-
   const [farmState, setFarmState] = useState<FarmStateResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [selectedTree, setSelectedTree] = useState<PlantedTree | null>(null);
@@ -238,277 +418,248 @@ export default function FarmScreen() {
   const [activeTab, setActiveTab] = useState<"farm" | "badges" | "upgrades">(
     "farm",
   );
-  const [upgradeModal, setUpgradeModal] = useState<Upgrade | null>(null);
+  const [upgradeModal, setUpgradeModal] = useState<(typeof UPGRADES)[0] | null>(
+    null,
+  );
+  const [farmPage, setFarmPage] = useState(0);
+  const isReadOnly = !!viewUserId;
 
   const fetchFarm = async () => {
     try {
-      const loggedInUser = await AuthStorage.getUser();
-      const userId = loggedInUser?.id || 1;
-      const result = await EcoScanAPI.getFarmState(userId);
-      setFarmState(result);
-    } catch (err) {
-      console.error("Failed to fetch farm state:", err);
+      const u = await AuthStorage.getUser();
+      setFarmState(await EcoScanAPI.getFarmState(viewUserId || u?.id || 1));
+    } catch (e) {
+      console.error(e);
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    const timer = setTimeout(fetchFarm, 0);
-    const unsubscribe = navigation.addListener("focus", fetchFarm);
+    const t = setTimeout(fetchFarm, 0);
+    const unsub = navigation.addListener("focus", fetchFarm);
     return () => {
-      clearTimeout(timer);
-      unsubscribe();
+      clearTimeout(t);
+      unsub();
     };
-  }, [navigation]);
+  }, [navigation, viewUserId]);
 
   const handleTreePress = useCallback((tree: PlantedTree) => {
     setSelectedTree(tree);
     setModalVisible(true);
   }, []);
 
-  if (!fontsLoaded || loading) {
+  if (!fontsLoaded || loading)
     return (
-      <View style={styles.loadingContainer}>
+      <View style={s.loadingContainer}>
         <ActivityIndicator color={colors.gold} size="large" />
       </View>
     );
-  }
 
   const saplings = farmState?.saplings || 0;
   const treesPlantedCount = farmState?.trees_planted || 0;
   const currentTier = farmState?.tier || "Carbon Heavy";
   const ecoCoins = farmState?.eco_coins || 0;
-  const saplingsInProgress = saplings % 5;
-  const saplingsNeeded = 5 - saplingsInProgress;
+  const saplingsNeeded = 5 - (saplings % 5 || 5);
   const coinsNeeded = saplingsNeeded * 10;
-
-  // Build a GRID_COLS × GRID_ROWS matrix populated with trees
   const treeList = farmState?.trees || [];
-  const cells: TreeCellData[] = [];
-  const totalCells = GRID_COLS * GRID_ROWS;
-  for (let i = 0; i < totalCells; i++) {
-    if (i < treeList.length) {
-      cells.push({ tree: treeList[i], isEmpty: false, isNext: false });
-    } else if (i === treeList.length) {
-      cells.push({ tree: null, isEmpty: false, isNext: true });
-    } else {
-      cells.push({ tree: null, isEmpty: true, isNext: false });
-    }
-  }
-
   const badges = getBadges(farmState);
   const unlockedCount = badges.filter((b) => b.unlocked).length;
 
+  const TOTAL = GRID_COLS * GRID_ROWS;
+  const totalPages = Math.max(1, Math.ceil((treeList.length + 1) / TOTAL));
+  const pageStart = farmPage * TOTAL;
+  const pageTrees = treeList.slice(pageStart, pageStart + TOTAL);
+  const cells: CellData[] = Array.from({ length: TOTAL }, (_, i) => ({
+    tree: pageTrees[i] ?? null,
+    isNext:
+      farmPage === totalPages - 1 &&
+      i === pageTrees.length &&
+      pageStart + i === treeList.length,
+    isEmpty:
+      !pageTrees[i] &&
+      !(
+        farmPage === totalPages - 1 &&
+        i === pageTrees.length &&
+        pageStart + i === treeList.length
+      ),
+  }));
+
+  // Pre-compute tile centres and sort back-to-front (painter's algorithm)
+  const tilesWithPos = cells
+    .map((cell, idx) => {
+      const col = idx % GRID_COLS;
+      const row = Math.floor(idx / GRID_COLS);
+      const { cx, cy } = iso(col, row);
+      return { cell, col, row, cx, cy, idx };
+    })
+    .sort((a, b) => a.col + a.row - (b.col + b.row)); // paint back tiles first
+
   return (
-    <SafeAreaView style={styles.root} edges={["top", "bottom"]}>
+    <SafeAreaView style={s.root} edges={["top", "bottom"]}>
       <ScrollView
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={s.scrollContent}
         showsVerticalScrollIndicator={false}
       >
         {/* Header */}
-        <View style={styles.header}>
-          <TouchableOpacity
-            style={styles.backBtn}
-            onPress={() => router.replace("/")}
-          >
-            <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
+        <View style={s.header}>
+          <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
+            <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>Virtual Farm</Text>
-          <View style={styles.coinPill}>
-            <Ionicons name="star" size={13} color={colors.bgPrimary} />
-            <Text style={styles.coinPillText}>{ecoCoins}</Text>
-          </View>
+          <Text style={s.headerTitle} numberOfLines={1}>
+            {isReadOnly ? `${viewUserName}'s Farm` : "Virtual Farm"}
+          </Text>
+          {!isReadOnly ? (
+            <View style={s.coinPill}>
+              <Ionicons name="star" size={12} color={colors.bgPrimary} />
+              <Text style={s.coinPillText}>{ecoCoins}</Text>
+            </View>
+          ) : (
+            <View style={{ width: 50 }} />
+          )}
         </View>
 
-        <PageHeader
-          eyebrow="Your impact"
-          title="Virtual farm"
-          subtitle="Every tree here was planted in your name. Tap any tree to see its real-world record."
-        />
+        {!isReadOnly && (
+          <PageHeader
+            eyebrow="Your impact"
+            title="Virtual farm"
+            subtitle="Every tree here was planted in your name. Tap any tree to see its real-world record."
+          />
+        )}
 
-        {/* Stats row */}
-        <View style={styles.summaryRow}>
-          <View style={styles.summaryItem}>
-            <Ionicons
-              name="partly-sunny"
-              size={18}
-              color={colors.tierA}
-              style={{ marginBottom: 4 }}
-            />
-            <Text style={styles.summaryValue}>{treesPlantedCount}</Text>
-            <Text style={styles.summaryLabel}>Trees</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryItem}>
-            <Ionicons
-              name="leaf-outline"
-              size={18}
-              color={colors.gold}
-              style={{ marginBottom: 4 }}
-            />
-            <Text style={styles.summaryValue}>{saplings}</Text>
-            <Text style={styles.summaryLabel}>Saplings</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryItem}>
-            <Ionicons
-              name="flame"
-              size={18}
-              color={colors.flame}
-              style={{ marginBottom: 4 }}
-            />
-            <Text style={styles.summaryValue}>{farmState?.streak || 0}</Text>
-            <Text style={styles.summaryLabel}>Streak</Text>
-          </View>
-          <View style={styles.summaryDivider} />
-          <View style={styles.summaryItem}>
-            <Ionicons
-              name="ribbon"
-              size={18}
-              color={colors.sage}
-              style={{ marginBottom: 4 }}
-            />
-            <Text style={styles.summaryValue}>{unlockedCount}</Text>
-            <Text style={styles.summaryLabel}>Badges</Text>
-          </View>
+        {/* Stats */}
+        <View style={s.summaryRow}>
+          {[
+            {
+              icon: "partly-sunny" as const,
+              color: colors.tierA,
+              value: treesPlantedCount,
+              label: "Trees",
+            },
+            {
+              icon: "leaf-outline" as const,
+              color: colors.gold,
+              value: saplings,
+              label: "Saplings",
+            },
+            {
+              icon: "flame" as const,
+              color: colors.flame,
+              value: farmState?.streak || 0,
+              label: "Streak",
+            },
+            {
+              icon: "ribbon" as const,
+              color: colors.sage,
+              value: unlockedCount,
+              label: "Badges",
+            },
+          ].map((st, i, arr) => (
+            <View key={st.label} style={s.summaryItem}>
+              <Ionicons
+                name={st.icon}
+                size={15}
+                color={st.color}
+                style={{ marginBottom: 3 }}
+              />
+              <Text style={[s.summaryValue, { color: st.color }]}>
+                {st.value}
+              </Text>
+              <Text style={s.summaryLabel}>{st.label}</Text>
+              {i < arr.length - 1 && <View style={s.summaryDivider} />}
+            </View>
+          ))}
         </View>
 
-        {/* Tier card */}
-        <View style={styles.tierStatusCard}>
-          <Ionicons name="ribbon-outline" size={18} color={colors.gold} />
-          <Text style={styles.tierStatusText}>
-            Current tier: <Text style={styles.tierBold}>{currentTier}</Text>
+        {/* Tier */}
+        <View style={s.tierCard}>
+          <Ionicons name="ribbon-outline" size={14} color={colors.gold} />
+          <Text style={s.tierText}>
+            Tier: <Text style={s.tierBold}>{currentTier}</Text>
           </Text>
         </View>
 
-        {/* Tab switcher */}
-        <View style={styles.tabRow}>
-          {(["farm", "badges", "upgrades"] as const).map((tab) => (
+        {/* Tabs */}
+        <View style={s.tabRow}>
+          {(isReadOnly
+            ? (["farm", "badges"] as const)
+            : (["farm", "badges", "upgrades"] as const)
+          ).map((tab) => (
             <TouchableOpacity
               key={tab}
-              style={[styles.tabBtn, activeTab === tab && styles.tabBtnActive]}
+              style={[s.tabBtn, activeTab === tab && s.tabBtnActive]}
               onPress={() => setActiveTab(tab)}
             >
               <Ionicons
                 name={
                   tab === "farm" ? "leaf" : tab === "badges" ? "medal" : "flash"
                 }
-                size={14}
+                size={13}
                 color={
                   activeTab === tab ? colors.bgPrimary : colors.textSecondary
                 }
               />
-              <Text
-                style={[
-                  styles.tabLabel,
-                  activeTab === tab && styles.tabLabelActive,
-                ]}
-              >
+              <Text style={[s.tabLabel, activeTab === tab && s.tabLabelActive]}>
                 {tab.charAt(0).toUpperCase() + tab.slice(1)}
               </Text>
             </TouchableOpacity>
           ))}
         </View>
 
-        {/* ── FARM TAB: Isometric 3D grid ── */}
+        {/* ── FARM TAB ── */}
         {activeTab === "farm" && (
-          <View style={styles.isoSection}>
-            <View style={[styles.isoCanvas, { height: ISO_GRID_HEIGHT }]}>
-              {cells.map((cell, idx) => {
-                const col = idx % GRID_COLS;
-                const row = Math.floor(idx / GRID_COLS);
-                const { x, y } = isoProject(col, row);
-                const treeColor = getTreeColor(cell.tree);
-                const treeH = getTreeHeight(cell.tree);
-                const treeIcon = getTreeIcon(cell.tree);
+          <View style={s.isoSection}>
+            {/*
+              ONE big SVG canvas for all tiles (so polygon geometry is in the same
+              coordinate space and painter's algorithm works correctly).
+              Trees are rendered as absolute-positioned Views on top.
+            */}
+            <View style={[s.isoCanvas, { height: ISO_CANVAS_H }]}>
+              {/* Tile floor — single SVG */}
+              <Svg
+                width={ISO_CANVAS_W}
+                height={ISO_CANVAS_H}
+                style={StyleSheet.absoluteFill}
+              >
+                {tilesWithPos.map(({ cell, cx, cy, idx }) => (
+                  <IsoTileSvg
+                    key={idx}
+                    cell={cell}
+                    cx={cx}
+                    cy={cy}
+                    onPress={() => cell.tree && handleTreePress(cell.tree)}
+                  />
+                ))}
+              </Svg>
 
+              {/* Trees — absolute Views centred over each tile's top face */}
+              {tilesWithPos.map(({ cell, cx, cy, idx }) => {
+                if (!cell.tree) return null;
+                const stage = cell.tree.growth_stage || "sapling";
+                // Centre of tile top face is (cx, cy).
+                // Tree bottom should sit at (cy), so top = cy - TREE_H.
+                // Horizontally centred at cx.
                 return (
                   <TouchableOpacity
-                    key={idx}
+                    key={`tree-${idx}`}
                     style={[
-                      styles.isoTileWrap,
-                      { left: x - TILE_W / 2, top: y },
+                      s.treeAbsolute,
+                      {
+                        left: cx - TREE_W / 2,
+                        top: cy - TREE_H,
+                        width: TREE_W,
+                        height: TREE_H,
+                      },
                     ]}
-                    activeOpacity={cell.tree ? 0.75 : 1}
-                    onPress={() => cell.tree && handleTreePress(cell.tree)}
-                    disabled={!cell.tree}
+                    onPress={() => handleTreePress(cell.tree!)}
+                    activeOpacity={0.75}
                   >
-                    {/* Tile top face */}
-                    <View style={styles.isoTileTop}>
-                      <View
-                        style={[
-                          styles.isoTileTopInner,
-                          cell.isNext && styles.isoTileNextTop,
-                          cell.isEmpty && styles.isoTileEmptyTop,
-                        ]}
-                      />
-                    </View>
-                    {/* Tile left face */}
-                    <View
-                      style={[
-                        styles.isoTileLeft,
-                        cell.isEmpty && styles.isoTileEmptyLeft,
-                        cell.isNext && styles.isoTileNextLeft,
-                      ]}
-                    />
-                    {/* Tile right face */}
-                    <View
-                      style={[
-                        styles.isoTileRight,
-                        cell.isEmpty && styles.isoTileEmptyRight,
-                        cell.isNext && styles.isoTileNextRight,
-                      ]}
-                    />
-
-                    {/* Tree / plant on top */}
-                    {cell.tree && (
-                      <View
-                        style={[
-                          styles.treeOnTile,
-                          { bottom: 14, height: treeH + 20 },
-                        ]}
-                      >
-                        {/* Trunk */}
-                        {treeH > 0 && (
-                          <View
-                            style={[
-                              styles.treeTrunk,
-                              {
-                                height: treeH,
-                                backgroundColor: `${treeColor}60`,
-                              },
-                            ]}
-                          />
-                        )}
-                        {/* Crown icon */}
-                        <View
-                          style={[
-                            styles.treeCrown,
-                            {
-                              backgroundColor: `${treeColor}22`,
-                              borderColor: `${treeColor}44`,
-                            },
-                          ]}
-                        >
-                          <Ionicons
-                            name={treeIcon}
-                            size={14}
-                            color={treeColor}
-                          />
-                        </View>
-                      </View>
-                    )}
-
-                    {/* Next-tree indicator */}
-                    {cell.isNext && (
-                      <View style={styles.nextIndicator}>
-                        <Ionicons
-                          name="add"
-                          size={12}
-                          color={colors.textMuted}
-                        />
-                      </View>
+                    {stage === "mature" ? (
+                      <MatureSvg w={TREE_W} h={TREE_H} />
+                    ) : stage === "young" ? (
+                      <YoungSvg w={TREE_W} h={TREE_H} />
+                    ) : (
+                      <SaplingTree w={TREE_W} h={TREE_H} />
                     )}
                   </TouchableOpacity>
                 );
@@ -516,103 +667,142 @@ export default function FarmScreen() {
             </View>
 
             {/* Legend */}
-            <View style={styles.legend}>
+            <View style={s.legend}>
               {[
-                {
-                  color: colors.gold,
-                  label: "Sapling",
-                  icon: "leaf-outline" as const,
-                },
-                { color: colors.sage, label: "Young", icon: "leaf" as const },
-                {
-                  color: colors.tierA,
-                  label: "Mature",
-                  icon: "partly-sunny" as const,
-                },
-              ].map((item) => (
-                <View key={item.label} style={styles.legendItem}>
-                  <Ionicons name={item.icon} size={13} color={item.color} />
-                  <Text style={[styles.legendLabel, { color: item.color }]}>
-                    {item.label}
+                { color: "#d4a843", label: "Sapling" },
+                { color: "#7dc95e", label: "Young" },
+                { color: "#5db848", label: "Mature" },
+              ].map((l) => (
+                <View key={l.label} style={s.legendItem}>
+                  <View style={[s.legendDot, { backgroundColor: l.color }]} />
+                  <Text style={[s.legendLabel, { color: l.color }]}>
+                    {l.label}
                   </Text>
                 </View>
               ))}
             </View>
 
-            {/* Next tree unlock card */}
-            <View style={styles.nextTreeCard}>
-              <View style={styles.nextTreeLeft}>
+            {/* Pagination arrows */}
+            {totalPages > 1 && (
+              <View style={s.pagination}>
+                <TouchableOpacity
+                  style={[s.pageArrow, farmPage === 0 && s.pageArrowOff]}
+                  onPress={() => setFarmPage((p) => Math.max(0, p - 1))}
+                  disabled={farmPage === 0}
+                >
+                  <Ionicons
+                    name="chevron-back"
+                    size={16}
+                    color={
+                      farmPage === 0 ? colors.textMuted : colors.textPrimary
+                    }
+                  />
+                </TouchableOpacity>
+                <View style={s.pageDots}>
+                  {Array.from({ length: totalPages }).map((_, i) => (
+                    <TouchableOpacity key={i} onPress={() => setFarmPage(i)}>
+                      <View
+                        style={[s.pageDot, i === farmPage && s.pageDotActive]}
+                      />
+                    </TouchableOpacity>
+                  ))}
+                </View>
+                <TouchableOpacity
+                  style={[
+                    s.pageArrow,
+                    farmPage === totalPages - 1 && s.pageArrowOff,
+                  ]}
+                  onPress={() =>
+                    setFarmPage((p) => Math.min(totalPages - 1, p + 1))
+                  }
+                  disabled={farmPage === totalPages - 1}
+                >
+                  <Ionicons
+                    name="chevron-forward"
+                    size={16}
+                    color={
+                      farmPage === totalPages - 1
+                        ? colors.textMuted
+                        : colors.textPrimary
+                    }
+                  />
+                </TouchableOpacity>
+              </View>
+            )}
+            {totalPages > 1 && (
+              <Text style={s.pageLabel}>
+                Farm {farmPage + 1} of {totalPages}
+              </Text>
+            )}
+
+            {!isReadOnly && (
+              <View style={s.nextTreeCard}>
                 <Ionicons
                   name="time-outline"
-                  size={20}
+                  size={17}
                   color={colors.textMuted}
                 />
-                <View style={{ marginLeft: 10 }}>
-                  <Text style={styles.nextTreeTitle}>Next Tree</Text>
-                  <Text style={styles.nextTreeSub}>
+                <View style={{ marginLeft: 10, flex: 1 }}>
+                  <Text style={s.nextTreeTitle}>Next tree</Text>
+                  <Text style={s.nextTreeSub}>
                     {coinsNeeded} Eco Coins needed
                   </Text>
                 </View>
+                <View style={s.progressSmall}>
+                  <View
+                    style={[
+                      s.progressSmallFill,
+                      { width: `${((5 - saplingsNeeded) / 5) * 100}%` },
+                    ]}
+                  />
+                </View>
               </View>
-              <View style={styles.progressSmall}>
-                <View
-                  style={[
-                    styles.progressSmallFill,
-                    { width: `${((5 - saplingsNeeded) / 5) * 100}%` },
-                  ]}
-                />
-              </View>
-            </View>
+            )}
           </View>
         )}
 
         {/* ── BADGES TAB ── */}
         {activeTab === "badges" && (
-          <View style={styles.badgesSection}>
-            <View style={styles.badgesHeaderRow}>
-              <Text style={styles.badgesCount}>
-                {unlockedCount} / {badges.length} unlocked
+          <View style={s.badgesSection}>
+            <View style={s.badgesHeader}>
+              <Text style={s.badgesCount}>
+                {unlockedCount} / {badges.length} earned
               </Text>
-              <View style={styles.badgesProgressBar}>
+              <View style={s.badgesBar}>
                 <View
                   style={[
-                    styles.badgesProgressFill,
+                    s.badgesBarFill,
                     { width: `${(unlockedCount / badges.length) * 100}%` },
                   ]}
                 />
               </View>
             </View>
-
-            <View style={styles.badgesGrid}>
-              {badges.map((badge) => (
+            <View style={s.badgesGrid}>
+              {badges.map((b) => (
                 <View
-                  key={badge.id}
-                  style={[
-                    styles.badgeCard,
-                    !badge.unlocked && styles.badgeCardLocked,
-                  ]}
+                  key={b.id}
+                  style={[s.badgeCard, !b.unlocked && s.badgeCardLocked]}
                 >
                   <View
                     style={[
-                      styles.badgeIconWrap,
+                      s.badgeIconWrap,
                       {
-                        backgroundColor: badge.unlocked
-                          ? badge.bgColor
-                          : "rgba(255,255,255,0.03)",
+                        backgroundColor: b.unlocked
+                          ? b.bgColor
+                          : "rgba(255,255,255,0.02)",
                       },
-                      badge.unlocked && { borderColor: `${badge.color}33` },
                     ]}
                   >
                     <Ionicons
-                      name={badge.icon}
-                      size={24}
-                      color={badge.unlocked ? badge.color : colors.textMuted}
+                      name={b.icon}
+                      size={22}
+                      color={b.unlocked ? b.color : colors.textMuted}
                     />
-                    {!badge.unlocked && (
-                      <View style={styles.lockOverlay}>
+                    {!b.unlocked && (
+                      <View style={s.lockOverlay}>
                         <Ionicons
                           name="lock-closed"
-                          size={10}
+                          size={9}
                           color={colors.textMuted}
                         />
                       </View>
@@ -620,21 +810,21 @@ export default function FarmScreen() {
                   </View>
                   <Text
                     style={[
-                      styles.badgeName,
-                      !badge.unlocked && styles.badgeNameLocked,
+                      s.badgeName,
+                      !b.unlocked && { color: colors.textMuted },
                     ]}
                   >
-                    {badge.name}
+                    {b.name}
                   </Text>
-                  <Text style={styles.badgeReq}>{badge.requirement}</Text>
-                  {badge.unlocked && (
-                    <View style={styles.badgeUnlockedPill}>
+                  <Text style={s.badgeReq}>{b.requirement}</Text>
+                  {b.unlocked && (
+                    <View style={s.earnedPill}>
                       <Ionicons
                         name="checkmark-circle"
                         size={10}
                         color={colors.tierA}
                       />
-                      <Text style={styles.badgeUnlockedText}>Earned</Text>
+                      <Text style={s.earnedText}>Earned</Text>
                     </View>
                   )}
                 </View>
@@ -644,65 +834,46 @@ export default function FarmScreen() {
         )}
 
         {/* ── UPGRADES TAB ── */}
-        {activeTab === "upgrades" && (
-          <View style={styles.upgradesSection}>
-            <View style={styles.upgradesCoinsRow}>
-              <Ionicons name="star" size={16} color={colors.gold} />
-              <Text style={styles.upgradesCoinsText}>
+        {activeTab === "upgrades" && !isReadOnly && (
+          <View style={s.upgradesSection}>
+            <View style={s.upgradesCoinsRow}>
+              <Ionicons name="star" size={14} color={colors.gold} />
+              <Text style={s.upgradesCoinsText}>
                 {ecoCoins} Eco Coins available
               </Text>
             </View>
-
-            {UPGRADES.map((upgrade) => {
-              const canAfford = ecoCoins >= upgrade.coinCost;
+            {UPGRADES.map((u) => {
+              const ok = ecoCoins >= u.coinCost;
               return (
-                <View key={upgrade.id} style={styles.upgradeCard}>
-                  <View style={styles.upgradeLeft}>
-                    <View
-                      style={[
-                        styles.upgradeIconWrap,
-                        { backgroundColor: "rgba(232,196,106,0.10)" },
-                      ]}
-                    >
-                      <Ionicons
-                        name={upgrade.icon}
-                        size={22}
-                        color={colors.gold}
-                      />
-                    </View>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.upgradeName}>{upgrade.name}</Text>
-                      <Text style={styles.upgradeDesc}>
-                        {upgrade.description}
-                      </Text>
-                      <View style={styles.upgradeBenefitRow}>
-                        <Ionicons name="flash" size={11} color={colors.tierA} />
-                        <Text style={styles.upgradeBenefit}>
-                          {upgrade.benefit}
-                        </Text>
-                      </View>
+                <View key={u.id} style={s.upgradeCard}>
+                  <View style={s.upgradeIconWrap}>
+                    <Ionicons name={u.icon} size={20} color={colors.gold} />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.upgradeName}>{u.name}</Text>
+                    <Text style={s.upgradeDesc}>{u.description}</Text>
+                    <View style={s.upgradeBenefitRow}>
+                      <Ionicons name="flash" size={10} color={colors.tierA} />
+                      <Text style={s.upgradeBenefit}>{u.benefit}</Text>
                     </View>
                   </View>
                   <TouchableOpacity
-                    style={[
-                      styles.upgradeBtn,
-                      !canAfford && styles.upgradeBtnDisabled,
-                    ]}
-                    onPress={() => canAfford && setUpgradeModal(upgrade)}
-                    disabled={!canAfford}
+                    style={[s.upgradeBtn, !ok && s.upgradeBtnOff]}
+                    onPress={() => ok && setUpgradeModal(u)}
+                    disabled={!ok}
                   >
                     <Ionicons
                       name="star"
-                      size={11}
-                      color={canAfford ? colors.bgPrimary : colors.textMuted}
+                      size={10}
+                      color={ok ? colors.bgPrimary : colors.textMuted}
                     />
                     <Text
                       style={[
-                        styles.upgradeBtnText,
-                        !canAfford && styles.upgradeBtnTextDisabled,
+                        s.upgradeBtnText,
+                        !ok && { color: colors.textMuted },
                       ]}
                     >
-                      {upgrade.coinCost}
+                      {u.coinCost}
                     </Text>
                   </TouchableOpacity>
                 </View>
@@ -712,144 +883,125 @@ export default function FarmScreen() {
         )}
       </ScrollView>
 
-      {/* Tree Detail Modal */}
+      {/* Tree detail modal */}
       {selectedTree && (
         <Modal
           animationType="slide"
-          transparent={true}
+          transparent
           visible={modalVisible}
           onRequestClose={() => setModalVisible(false)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{selectedTree.tree_type}</Text>
-                <TouchableOpacity
-                  onPress={() => setModalVisible(false)}
-                  style={styles.modalCloseBtn}
-                >
-                  <Ionicons name="close" size={24} color={colors.textPrimary} />
+          <View style={s.overlay}>
+            <View style={s.modalBox}>
+              <View style={s.modalHeader}>
+                <Text style={s.modalTitle}>{selectedTree.tree_type}</Text>
+                <TouchableOpacity onPress={() => setModalVisible(false)}>
+                  <Ionicons name="close" size={22} color={colors.textPrimary} />
                 </TouchableOpacity>
               </View>
-
-              <View style={styles.stageDetails}>
-                <View style={styles.badgeRow}>
-                  <Text
+              <View style={s.stageBadgeRow}>
+                <Text
+                  style={[
+                    s.stageBadge,
+                    {
+                      backgroundColor:
+                        selectedTree.growth_stage === "mature"
+                          ? "rgba(127,176,105,0.15)"
+                          : selectedTree.growth_stage === "young"
+                            ? "rgba(143,168,136,0.15)"
+                            : "rgba(232,196,106,0.15)",
+                      color:
+                        selectedTree.growth_stage === "mature"
+                          ? colors.tierA
+                          : selectedTree.growth_stage === "young"
+                            ? colors.sage
+                            : colors.gold,
+                    },
+                  ]}
+                >
+                  {selectedTree.growth_stage.toUpperCase()}
+                </Text>
+                <Text style={s.plantedAt}>
+                  Planted: {selectedTree.planted_at}
+                </Text>
+              </View>
+              <View style={s.growthBox}>
+                <View style={s.growthRow}>
+                  <Text style={s.growthLabel}>Growth</Text>
+                  <Text style={s.growthLabel}>
+                    {selectedTree.growth_coins} / 120 coins
+                  </Text>
+                </View>
+                <View style={s.barTrack}>
+                  <View
                     style={[
-                      styles.stageBadge,
+                      s.barFill,
                       {
+                        width: `${Math.min(100, (selectedTree.growth_coins / 120) * 100)}%`,
                         backgroundColor:
                           selectedTree.growth_stage === "mature"
-                            ? "rgba(127,176,105,0.15)"
-                            : selectedTree.growth_stage === "young"
-                              ? "rgba(143,168,136,0.15)"
-                              : "rgba(232,196,106,0.15)",
-                        color:
-                          selectedTree.growth_stage === "mature"
                             ? colors.tierA
-                            : selectedTree.growth_stage === "young"
-                              ? colors.sage
-                              : colors.gold,
+                            : colors.gold,
                       },
                     ]}
-                  >
-                    {selectedTree.growth_stage.toUpperCase()}
-                  </Text>
-                  <Text style={styles.plantedAtText}>
-                    Planted: {selectedTree.planted_at}
-                  </Text>
-                </View>
-
-                <View style={styles.growthSection}>
-                  <View style={styles.growthLabelRow}>
-                    <Text style={styles.growthLabel}>
-                      Maturity Contributions
-                    </Text>
-                    <Text style={styles.growthLabel}>
-                      {selectedTree.growth_coins} / 120 Coins
-                    </Text>
-                  </View>
-                  <View style={styles.progressBarTrack}>
-                    <View
-                      style={[
-                        styles.progressBarFill,
-                        {
-                          width: `${Math.min(100, (selectedTree.growth_coins / 120) * 100)}%`,
-                          backgroundColor:
-                            selectedTree.growth_stage === "mature"
-                              ? colors.tierA
-                              : colors.gold,
-                        },
-                      ]}
-                    />
-                  </View>
+                  />
                 </View>
               </View>
-
-              <View style={styles.coordinatesCard}>
-                <View style={styles.infoRow}>
+              <View style={s.coordCard}>
+                <View style={s.infoRow}>
                   <Ionicons
                     name="location-outline"
-                    size={18}
+                    size={15}
                     color={colors.gold}
                   />
-                  <Text style={styles.infoText}>
+                  <Text style={s.infoText}>
                     GPS:{" "}
-                    <Text style={styles.bold}>
+                    <Text style={s.bold}>
                       {selectedTree.coordinate_lat},{" "}
                       {selectedTree.coordinate_lng}
                     </Text>
                   </Text>
                 </View>
-                <View style={styles.infoRow}>
+                <View style={s.infoRow}>
                   <Ionicons
                     name="ribbon-outline"
-                    size={18}
+                    size={15}
                     color={colors.gold}
                   />
-                  <Text style={styles.infoText}>
+                  <Text style={s.infoText}>
                     Charity:{" "}
-                    <Text style={styles.bold}>
-                      {selectedTree.charity_partner}
-                    </Text>
+                    <Text style={s.bold}>{selectedTree.charity_partner}</Text>
                   </Text>
                 </View>
-                <View style={styles.infoRow}>
+                <View style={s.infoRow}>
                   <Ionicons
                     name="document-text-outline"
-                    size={18}
+                    size={15}
                     color={colors.gold}
                   />
-                  <Text style={styles.infoText}>
-                    Certificate:{" "}
-                    <Text style={styles.bold}>
-                      {selectedTree.certificate_id}
-                    </Text>
+                  <Text style={s.infoText}>
+                    ID:{" "}
+                    <Text style={s.bold}>{selectedTree.certificate_id}</Text>
                   </Text>
                 </View>
               </View>
-
               <TouchableOpacity
-                style={styles.mapBtn}
-                onPress={() => {
-                  const url = `https://www.google.com/maps/search/?api=1&query=${selectedTree.coordinate_lat},${selectedTree.coordinate_lng}`;
-                  Linking.openURL(url);
-                }}
+                style={s.mapBtn}
+                onPress={() =>
+                  Linking.openURL(
+                    `https://www.google.com/maps/search/?api=1&query=${selectedTree.coordinate_lat},${selectedTree.coordinate_lng}`,
+                  )
+                }
               >
-                <Ionicons
-                  name="map"
-                  size={18}
-                  color={colors.bgPrimary}
-                  style={{ marginRight: 8 }}
-                />
-                <Text style={styles.mapBtnText}>View on Google Maps</Text>
+                <Ionicons name="map" size={15} color={colors.bgPrimary} />
+                <Text style={s.mapBtnText}>View on Google Maps</Text>
               </TouchableOpacity>
             </View>
           </View>
         </Modal>
       )}
 
-      {/* Upgrade Confirm Modal */}
+      {/* Upgrade confirm modal */}
       {upgradeModal && (
         <Modal
           animationType="fade"
@@ -857,40 +1009,29 @@ export default function FarmScreen() {
           visible={!!upgradeModal}
           onRequestClose={() => setUpgradeModal(null)}
         >
-          <View style={styles.modalOverlay}>
-            <View style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <Text style={styles.modalTitle}>{upgradeModal.name}</Text>
-                <TouchableOpacity
-                  onPress={() => setUpgradeModal(null)}
-                  style={styles.modalCloseBtn}
-                >
-                  <Ionicons name="close" size={24} color={colors.textPrimary} />
+          <View style={s.overlay}>
+            <View style={s.modalBox}>
+              <View style={s.modalHeader}>
+                <Text style={s.modalTitle}>{upgradeModal.name}</Text>
+                <TouchableOpacity onPress={() => setUpgradeModal(null)}>
+                  <Ionicons name="close" size={22} color={colors.textPrimary} />
                 </TouchableOpacity>
               </View>
-              <Text style={styles.upgradeConfirmDesc}>
+              <Text style={s.upgradeConfirmDesc}>
                 {upgradeModal.description}
               </Text>
-              <View style={styles.upgradeConfirmCost}>
-                <Ionicons name="star" size={16} color={colors.gold} />
-                <Text style={styles.upgradeConfirmCostText}>
+              <View style={s.upgradeCostRow}>
+                <Ionicons name="star" size={15} color={colors.gold} />
+                <Text style={s.upgradeCostText}>
                   {upgradeModal.coinCost} Eco Coins
                 </Text>
               </View>
               <TouchableOpacity
-                style={styles.mapBtn}
-                onPress={() => {
-                  // TODO: wire up to API when backend supports purchases
-                  setUpgradeModal(null);
-                }}
+                style={s.mapBtn}
+                onPress={() => setUpgradeModal(null)}
               >
-                <Ionicons
-                  name="flash"
-                  size={16}
-                  color={colors.bgPrimary}
-                  style={{ marginRight: 8 }}
-                />
-                <Text style={styles.mapBtnText}>Confirm Purchase</Text>
+                <Ionicons name="flash" size={15} color={colors.bgPrimary} />
+                <Text style={s.mapBtnText}>Confirm Purchase</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => setUpgradeModal(null)}
@@ -909,13 +1050,7 @@ export default function FarmScreen() {
 }
 
 // ─── Styles ───────────────────────────────────────────────────────────────────
-const ISO_TILE_BG = "#1b3328";
-const ISO_TILE_LEFT_BG = "#142b21";
-const ISO_TILE_RIGHT_BG = "#0d1f17";
-const ISO_TILE_EMPTY_BG = "#0f2219";
-const ISO_TILE_NEXT_BG = "#1e3a2a";
-
-const styles = StyleSheet.create({
+const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bgPrimary },
   loadingContainer: {
     flex: 1,
@@ -925,14 +1060,13 @@ const styles = StyleSheet.create({
   },
   scrollContent: { paddingBottom: 60 },
 
-  // Header
   header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 4,
-    marginTop: 10,
+    justifyContent: "space-between",
     paddingHorizontal: 20,
+    marginTop: 10,
+    marginBottom: 4,
   },
   backBtn: {
     padding: 8,
@@ -943,69 +1077,74 @@ const styles = StyleSheet.create({
   },
   headerTitle: {
     fontFamily: "PlayfairDisplay_700Bold",
+    fontSize: 17,
     color: colors.textPrimary,
-    fontSize: 18,
+    flex: 1,
+    textAlign: "center",
+    marginHorizontal: 8,
   },
   coinPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 5,
+    gap: 4,
     backgroundColor: colors.gold,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
     borderRadius: 20,
   },
-  coinPillText: { fontSize: 13, fontWeight: "700", color: colors.bgPrimary },
+  coinPillText: { fontSize: 12, fontWeight: "700", color: colors.bgPrimary },
 
-  // Stats
   summaryRow: {
     flexDirection: "row",
-    justifyContent: "space-around",
-    alignItems: "center",
     backgroundColor: colors.bgCard,
     marginHorizontal: 20,
-    marginTop: 16,
+    marginTop: 14,
     borderRadius: 16,
-    paddingVertical: 16,
+    paddingVertical: 14,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  summaryItem: { alignItems: "center", flex: 1 },
-  summaryDivider: { width: 1, height: 36, backgroundColor: colors.border },
-  summaryValue: { fontSize: 18, fontWeight: "700", color: colors.textPrimary },
+  summaryItem: { flex: 1, alignItems: "center", position: "relative" },
+  summaryDivider: {
+    position: "absolute",
+    right: 0,
+    top: 6,
+    height: 28,
+    width: 1,
+    backgroundColor: colors.border,
+  },
+  summaryValue: { fontSize: 16, fontWeight: "700" },
   summaryLabel: {
-    fontSize: 10,
+    fontSize: 9,
     color: colors.textSecondary,
     marginTop: 2,
     textTransform: "uppercase",
     letterSpacing: 0.4,
   },
 
-  // Tier
-  tierStatusCard: {
+  tierCard: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 6,
     backgroundColor: colors.bgCard,
     marginHorizontal: 20,
-    marginTop: 12,
+    marginTop: 10,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: colors.border,
-    paddingVertical: 10,
-    paddingHorizontal: 16,
+    paddingVertical: 9,
+    paddingHorizontal: 14,
   },
-  tierStatusText: { color: colors.textSecondary, fontSize: 12 },
+  tierText: { color: colors.textSecondary, fontSize: 12 },
   tierBold: { color: colors.gold, fontWeight: "700" },
 
-  // Tabs
   tabRow: {
     flexDirection: "row",
     marginHorizontal: 20,
-    marginTop: 20,
+    marginTop: 16,
     backgroundColor: colors.bgCard,
-    borderRadius: 16,
-    padding: 4,
+    borderRadius: 14,
+    padding: 3,
     borderWidth: 1,
     borderColor: colors.border,
   },
@@ -1014,135 +1153,47 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 5,
-    paddingVertical: 9,
-    borderRadius: 13,
+    gap: 4,
+    paddingVertical: 8,
+    borderRadius: 12,
   },
   tabBtnActive: { backgroundColor: colors.sage },
-  tabLabel: { fontSize: 12, fontWeight: "600", color: colors.textSecondary },
+  tabLabel: { fontSize: 11, fontWeight: "600", color: colors.textSecondary },
   tabLabelActive: { color: colors.bgPrimary },
 
-  // ── Isometric farm ──
-  isoSection: { paddingHorizontal: 20, marginTop: 20 },
-  isoCanvas: { position: "relative", width: "100%", overflow: "hidden" },
-
-  isoTileWrap: {
-    position: "absolute",
-    width: TILE_W,
-    alignItems: "center",
-  },
-  isoTileTop: {
-    width: TILE_W,
-    height: TILE_H,
-    overflow: "hidden",
-    transform: [{ rotate: "0deg" }],
-  },
-  isoTileTopInner: {
-    width: TILE_W,
-    height: TILE_H,
-    backgroundColor: ISO_TILE_BG,
-    borderWidth: 1,
-    borderColor: colors.border,
-    // Isometric diamond shape via skew
-    transform: [{ scaleY: 0.5 }, { rotate: "45deg" }, { scaleX: 1 }],
-    position: "absolute",
-    top: -TILE_H / 4,
-    left: 0,
-  },
-  isoTileNextTop: {
-    backgroundColor: ISO_TILE_NEXT_BG,
-    borderColor: `${colors.textMuted}44`,
-  },
-  isoTileEmptyTop: {
-    backgroundColor: ISO_TILE_EMPTY_BG,
-    borderColor: `${colors.border}66`,
-  },
-
-  isoTileLeft: {
-    position: "absolute",
-    width: TILE_W / 2,
-    height: TILE_H / 2,
-    backgroundColor: ISO_TILE_LEFT_BG,
-    borderWidth: 1,
-    borderColor: colors.border,
-    top: TILE_H * 0.62,
-    left: 0,
-    transform: [{ skewY: "20deg" }],
-  },
-  isoTileEmptyLeft: { backgroundColor: "#0a1812" },
-  isoTileNextLeft: { backgroundColor: "#162e1e" },
-
-  isoTileRight: {
-    position: "absolute",
-    width: TILE_W / 2,
-    height: TILE_H / 2,
-    backgroundColor: ISO_TILE_RIGHT_BG,
-    borderWidth: 1,
-    borderColor: colors.border,
-    top: TILE_H * 0.62,
-    right: 0,
-    transform: [{ skewY: "-20deg" }],
-  },
-  isoTileEmptyRight: { backgroundColor: "#080f0a" },
-  isoTileNextRight: { backgroundColor: "#101f14" },
-
-  treeOnTile: {
-    position: "absolute",
-    alignItems: "center",
-    left: TILE_W / 2 - 10,
-    zIndex: 10,
-  },
-  treeTrunk: {
-    width: 4,
-    borderRadius: 2,
-  },
-  treeCrown: {
-    width: 26,
-    height: 26,
-    borderRadius: 13,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1,
-    marginTop: -2,
-  },
-
-  nextIndicator: {
-    position: "absolute",
-    top: TILE_H * 0.1,
-    alignSelf: "center",
-    zIndex: 10,
-  },
+  isoSection: { paddingHorizontal: PADDING, marginTop: 16 },
+  isoCanvas: { position: "relative", width: ISO_CANVAS_W },
+  treeAbsolute: { position: "absolute" },
 
   legend: {
     flexDirection: "row",
     justifyContent: "center",
-    gap: 20,
-    marginTop: 8,
-    marginBottom: 12,
+    gap: 18,
+    marginTop: 14,
+    marginBottom: 10,
   },
   legendItem: { flexDirection: "row", alignItems: "center", gap: 5 },
+  legendDot: { width: 8, height: 8, borderRadius: 4 },
   legendLabel: { fontSize: 11, fontWeight: "600" },
 
   nextTreeCard: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     backgroundColor: colors.bgCard,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    padding: 14,
+    padding: 12,
     marginTop: 4,
   },
-  nextTreeLeft: { flexDirection: "row", alignItems: "center" },
-  nextTreeTitle: { fontSize: 13, fontWeight: "700", color: colors.textPrimary },
-  nextTreeSub: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
+  nextTreeTitle: { fontSize: 12, fontWeight: "700", color: colors.textPrimary },
+  nextTreeSub: { fontSize: 10, color: colors.textMuted, marginTop: 1 },
   progressSmall: {
     flex: 1,
-    height: 6,
+    height: 5,
     backgroundColor: colors.border,
     borderRadius: 3,
-    marginLeft: 14,
+    marginLeft: 12,
     overflow: "hidden",
   },
   progressSmallFill: {
@@ -1151,52 +1202,49 @@ const styles = StyleSheet.create({
     borderRadius: 3,
   },
 
-  // ── Badges ──
-  badgesSection: { paddingHorizontal: 20, marginTop: 20 },
-  badgesHeaderRow: {
+  badgesSection: { paddingHorizontal: 20, marginTop: 18 },
+  badgesHeader: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    marginBottom: 16,
+    gap: 10,
+    marginBottom: 14,
   },
   badgesCount: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "600",
     color: colors.textSecondary,
-    minWidth: 90,
+    minWidth: 86,
   },
-  badgesProgressBar: {
+  badgesBar: {
     flex: 1,
-    height: 6,
+    height: 5,
     backgroundColor: colors.border,
     borderRadius: 3,
     overflow: "hidden",
   },
-  badgesProgressFill: {
+  badgesBarFill: {
     height: "100%",
     backgroundColor: colors.tierA,
     borderRadius: 3,
   },
-  badgesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
+  badgesGrid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   badgeCard: {
     width: "47%",
     backgroundColor: colors.bgCard,
-    borderRadius: 16,
-    padding: 14,
+    borderRadius: 14,
+    padding: 12,
     borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",
   },
-  badgeCardLocked: { opacity: 0.55 },
+  badgeCardLocked: { opacity: 0.5 },
   badgeIconWrap: {
-    width: 52,
-    height: 52,
-    borderRadius: 26,
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: "transparent",
+    marginBottom: 6,
     position: "relative",
   },
   lockOverlay: {
@@ -1204,135 +1252,119 @@ const styles = StyleSheet.create({
     bottom: 0,
     right: 0,
     backgroundColor: colors.bgCardElevated,
-    borderRadius: 10,
-    padding: 3,
+    borderRadius: 8,
+    padding: 2,
     borderWidth: 1,
     borderColor: colors.border,
   },
   badgeName: {
-    fontSize: 12,
+    fontSize: 11,
     fontWeight: "700",
     color: colors.textPrimary,
     textAlign: "center",
-    marginBottom: 3,
+    marginBottom: 2,
   },
-  badgeNameLocked: { color: colors.textMuted },
-  badgeReq: { fontSize: 10, color: colors.textMuted, textAlign: "center" },
-  badgeUnlockedPill: {
+  badgeReq: { fontSize: 9, color: colors.textMuted, textAlign: "center" },
+  earnedPill: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
-    marginTop: 6,
+    gap: 3,
+    marginTop: 5,
     backgroundColor: "rgba(127,176,105,0.12)",
-    paddingHorizontal: 8,
+    paddingHorizontal: 7,
     paddingVertical: 3,
-    borderRadius: 10,
+    borderRadius: 8,
   },
-  badgeUnlockedText: { fontSize: 10, color: colors.tierA, fontWeight: "600" },
+  earnedText: { fontSize: 9, color: colors.tierA, fontWeight: "600" },
 
-  // ── Upgrades ──
-  upgradesSection: { paddingHorizontal: 20, marginTop: 20 },
+  upgradesSection: { paddingHorizontal: 20, marginTop: 18 },
   upgradesCoinsRow: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    marginBottom: 16,
+    gap: 6,
+    marginBottom: 14,
   },
-  upgradesCoinsText: { fontSize: 14, fontWeight: "700", color: colors.gold },
+  upgradesCoinsText: { fontSize: 13, fontWeight: "700", color: colors.gold },
   upgradeCard: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
     backgroundColor: colors.bgCard,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 12,
-  },
-  upgradeLeft: {
-    flexDirection: "row",
-    alignItems: "flex-start",
+    marginBottom: 10,
     gap: 12,
-    flex: 1,
   },
   upgradeIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 12,
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: "rgba(232,196,106,0.10)",
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
     borderColor: "rgba(232,196,106,0.2)",
   },
   upgradeName: {
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: "700",
     color: colors.textPrimary,
-    marginBottom: 3,
+    marginBottom: 2,
   },
   upgradeDesc: {
     fontSize: 11,
     color: colors.textSecondary,
-    lineHeight: 16,
-    marginBottom: 5,
+    lineHeight: 15,
+    marginBottom: 4,
   },
-  upgradeBenefitRow: { flexDirection: "row", alignItems: "center", gap: 4 },
-  upgradeBenefit: { fontSize: 11, color: colors.tierA, fontWeight: "600" },
+  upgradeBenefitRow: { flexDirection: "row", alignItems: "center", gap: 3 },
+  upgradeBenefit: { fontSize: 10, color: colors.tierA, fontWeight: "600" },
   upgradeBtn: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 4,
+    gap: 3,
     backgroundColor: colors.gold,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 12,
-    marginLeft: 10,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+    borderRadius: 10,
   },
-  upgradeBtnDisabled: {
+  upgradeBtnOff: {
     backgroundColor: colors.bgCardElevated,
     borderWidth: 1,
     borderColor: colors.border,
   },
-  upgradeBtnText: { fontSize: 13, fontWeight: "700", color: colors.bgPrimary },
-  upgradeBtnTextDisabled: { color: colors.textMuted },
+  upgradeBtnText: { fontSize: 12, fontWeight: "700", color: colors.bgPrimary },
   upgradeConfirmDesc: {
-    fontSize: 14,
+    fontSize: 13,
     color: colors.textSecondary,
     marginBottom: 16,
-    lineHeight: 20,
+    lineHeight: 19,
   },
-  upgradeConfirmCost: {
+  upgradeCostRow: {
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
     backgroundColor: "rgba(232,196,106,0.08)",
     padding: 14,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: "rgba(232,196,106,0.2)",
-    marginBottom: 20,
+    borderRadius: 12,
+    marginBottom: 18,
   },
-  upgradeConfirmCostText: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: colors.gold,
-  },
+  upgradeCostText: { fontSize: 15, fontWeight: "700", color: colors.gold },
 
-  // ── Modals ──
-  modalOverlay: {
+  overlay: {
     flex: 1,
-    backgroundColor: "rgba(13,31,23,0.85)",
+    backgroundColor: "rgba(13,31,23,0.88)",
     justifyContent: "center",
     alignItems: "center",
     padding: 20,
   },
-  modalContent: {
+  modalBox: {
     backgroundColor: colors.bgCard,
-    borderRadius: 24,
+    borderRadius: 22,
     borderWidth: 1.5,
     borderColor: colors.border,
-    padding: 24,
+    padding: 22,
     width: "100%",
     maxWidth: 340,
   },
@@ -1340,16 +1372,14 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   modalTitle: {
     fontFamily: "PlayfairDisplay_700Bold",
-    fontSize: 18,
+    fontSize: 17,
     color: colors.textPrimary,
   },
-  modalCloseBtn: { padding: 4 },
-  stageDetails: { marginBottom: 20 },
-  badgeRow: {
+  stageBadgeRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
@@ -1360,49 +1390,85 @@ const styles = StyleSheet.create({
     fontWeight: "800",
     paddingHorizontal: 8,
     paddingVertical: 4,
-    borderRadius: 8,
+    borderRadius: 7,
     overflow: "hidden",
   },
-  plantedAtText: { fontSize: 11, color: colors.textMuted },
-  growthSection: {
+  plantedAt: { fontSize: 10, color: colors.textMuted },
+  growthBox: {
     backgroundColor: "rgba(255,255,255,0.02)",
     padding: 12,
-    borderRadius: 12,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: colors.border,
+    marginBottom: 14,
   },
-  growthLabelRow: {
+  growthRow: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginBottom: 8,
+    marginBottom: 7,
   },
-  growthLabel: { fontSize: 11, fontWeight: "600", color: colors.textSecondary },
-  progressBarTrack: {
-    height: 6,
+  growthLabel: { fontSize: 10, fontWeight: "600", color: colors.textSecondary },
+  barTrack: {
+    height: 5,
     backgroundColor: "rgba(255,255,255,0.08)",
     borderRadius: 3,
     overflow: "hidden",
   },
-  progressBarFill: { height: "100%", borderRadius: 3 },
-  coordinatesCard: {
+  barFill: { height: "100%", borderRadius: 3 },
+  coordCard: {
     backgroundColor: colors.bgCardElevated,
-    borderRadius: 16,
-    padding: 16,
+    borderRadius: 14,
+    padding: 14,
     borderWidth: 1,
     borderColor: colors.border,
-    marginBottom: 20,
-    gap: 12,
+    marginBottom: 16,
+    gap: 10,
   },
-  infoRow: { flexDirection: "row", alignItems: "center", gap: 8 },
-  infoText: { fontSize: 12, color: colors.textSecondary },
+  infoRow: { flexDirection: "row", alignItems: "center", gap: 7 },
+  infoText: { fontSize: 11, color: colors.textSecondary, flex: 1 },
   bold: { fontWeight: "700", color: colors.textPrimary },
   mapBtn: {
     backgroundColor: colors.gold,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    paddingVertical: 14,
-    borderRadius: 14,
+    gap: 8,
+    paddingVertical: 13,
+    borderRadius: 12,
   },
   mapBtnText: { color: colors.bgPrimary, fontSize: 13, fontWeight: "700" },
+
+  pagination: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 14,
+    marginTop: 14,
+  },
+  pageArrow: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    backgroundColor: colors.bgCardElevated,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  pageArrowOff: { opacity: 0.3 },
+  pageDots: { flexDirection: "row", alignItems: "center", gap: 6 },
+  pageDot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: colors.border,
+  },
+  pageDotActive: { width: 18, backgroundColor: colors.gold },
+  pageLabel: {
+    textAlign: "center",
+    fontSize: 11,
+    color: colors.textMuted,
+    marginTop: 6,
+    marginBottom: 4,
+  },
 });
