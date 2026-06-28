@@ -37,6 +37,19 @@ export default function ResultsScreen() {
     alternatives: any[];
   } | null>(null);
   const [isComingSoonModalVisible, setComingSoonModalVisible] = useState(false);
+  const [activeChallengeSlug, setActiveChallengeSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch(`${BASE_URL}/challenge/current`)
+      .then((res) => res.json())
+      .then((data) => {
+        if (data && data.challenge_id) {
+          const slug = data.slug || (data.name.toLowerCase().includes('local') ? 'local-hero' : 'plastic-free-week');
+          setActiveChallengeSlug(slug);
+        }
+      })
+      .catch((err) => console.warn('Failed to fetch challenge:', err));
+  }, []);
 
   // Parse product scan data or receipt scan data — done early so useEffect can read it
   const rawData = params.data ? JSON.parse(params.data as string) : null;
@@ -397,7 +410,10 @@ export default function ResultsScreen() {
                   productData.product.name.toLowerCase().includes(keyword),
                 );
 
-                if (!isLocal && !isPlasticFree) return null;
+                const matchesLocal = isLocal && activeChallengeSlug === 'local-hero';
+                const matchesPlasticFree = isPlasticFree && activeChallengeSlug === 'plastic-free-week';
+
+                if (!matchesLocal && !matchesPlasticFree) return null;
 
                 const buttonTextConfig = {
                   local: "Add Local Product",
@@ -417,7 +433,7 @@ export default function ResultsScreen() {
                       </Text>
                     </View>
                     <Text style={styles.challengeDesc}>
-                      {isLocal
+                      {matchesLocal
                         ? "We detected this is a local Egyptian product! Log it towards your 'Local Hero' weekly challenge?"
                         : "We detected this is a plastic-free farm item! Log it towards your 'Plastic-Free Week' weekly challenge?"}
                     </Text>
@@ -434,7 +450,7 @@ export default function ResultsScreen() {
                         disabled={logLoading}
                         onPress={() =>
                           logChallengeProgress(
-                            isLocal ? "local-scan" : "plastic-free-scan",
+                            matchesLocal ? "local-scan" : "plastic-free-scan",
                           )
                         }
                       >
@@ -442,7 +458,7 @@ export default function ResultsScreen() {
                           <ActivityIndicator color={colors.bgPrimary} />
                         ) : (
                           <Text style={styles.challengeBtnText}>
-                            {isLocal
+                            {matchesLocal
                               ? buttonTextConfig.local
                               : buttonTextConfig.plasticFree}
                           </Text>

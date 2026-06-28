@@ -102,6 +102,7 @@ export interface PlantedTree {
   charity_partner: string;
   certificate_id: string;
   planted_at: string;
+  days_until_next_stage?: number;
 }
 
 export interface FarmStateResult {
@@ -114,6 +115,7 @@ export interface FarmStateResult {
   streak: number;
   challenges_joined: number;
   trees: PlantedTree[];
+  upgrades: string[];
 }
 
 export interface PlantTreeResult {

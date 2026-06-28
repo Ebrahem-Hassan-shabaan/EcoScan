@@ -219,6 +219,15 @@ async function init() {
     FOREIGN KEY(user_id) REFERENCES users(id)
   );`);
 
+  await run(`CREATE TABLE IF NOT EXISTS user_upgrades (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    upgrade_id TEXT NOT NULL,
+    purchased_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    UNIQUE(user_id, upgrade_id)
+  );`);
+
   await run(`CREATE TABLE IF NOT EXISTS planner_logs (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
