@@ -141,7 +141,13 @@ export default function ScanScreen() {
         <CameraView style={styles.camera} ref={cameraRef}>
           <View style={styles.overlayContainer}>
             <View style={styles.headerRow}>
-              <TouchableOpacity style={styles.closeBtn} onPress={() => router.back()}>
+              <TouchableOpacity style={styles.closeBtn} onPress={() => {
+                if (router.canGoBack()) {
+                  router.back();
+                } else {
+                  router.replace('/');
+                }
+              }}>
                 <Ionicons name="close" size={24} color="#fff" />
               </TouchableOpacity>
               <Text style={styles.headerTitle}>EcoScan AI</Text>

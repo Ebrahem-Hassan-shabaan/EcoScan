@@ -9,7 +9,13 @@ export default function BackButton() {
   return (
     <TouchableOpacity 
       style={styles.container} 
-      onPress={() => router.back()}
+      onPress={() => {
+        if (router.canGoBack()) {
+          router.back();
+        } else {
+          router.replace('/');
+        }
+      }}
       activeOpacity={0.7}
     >
       <Ionicons name="arrow-back" size={24} color={colors.textPrimary} />
