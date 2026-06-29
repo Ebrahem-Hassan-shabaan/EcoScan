@@ -232,7 +232,7 @@ function NotifCard({
   const isLoading = actionLoading === notif.id;
   const isFriendReq = notif.type === "friend_request";
   const isSquadInvite = notif.type === "squad_invite";
-  const needsAction = isFriendReq || isSquadInvite;
+  const needsAction = (isFriendReq || isSquadInvite) && isUnread;
 
   return (
     <TouchableOpacity

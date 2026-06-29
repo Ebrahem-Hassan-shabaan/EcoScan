@@ -340,6 +340,20 @@ export default function SquadsScreen() {
                 <Ionicons name="share-social-outline" size={16} color={colors.gold} />
                 <Text style={styles.inviteText}>Invite Code: {activeSquad.invite_code}</Text>
               </View>
+              <TouchableOpacity
+                style={styles.squadChatBtn}
+                onPress={async () => {
+                  try {
+                    const res = await EcoScanAPI.getOrCreateSquadConversation(activeSquad.id, userId);
+                    router.push({ pathname: "/chat/[id]", params: { id: res.conversation.id } });
+                  } catch (e: any) {
+                    Alert.alert("Error", e.message);
+                  }
+                }}
+              >
+                <Ionicons name="chatbubbles" size={16} color={colors.bgPrimary} />
+                <Text style={styles.squadChatBtnText}>Squad Chat</Text>
+              </TouchableOpacity>
             </View>
 
             {/* Invite New Member */}
@@ -671,6 +685,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: colors.gold,
     fontWeight: "600",
+  },
+  squadChatBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+    backgroundColor: colors.sage,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 12,
+    marginTop: 12,
+  },
+  squadChatBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.bgPrimary,
   },
   sectionTitle: {
     fontSize: 16,

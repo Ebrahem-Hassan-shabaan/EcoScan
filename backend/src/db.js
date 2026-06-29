@@ -308,6 +308,41 @@ async function init() {
     FOREIGN KEY(user_id) REFERENCES users(id),
     FOREIGN KEY(sender_id) REFERENCES users(id)
   );`);
+
+  // ─── Chat Tables ───────────────────────────────────────────────────────────
+  await run(`CREATE TABLE IF NOT EXISTS conversations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL DEFAULT 'direct',
+    name TEXT,
+    squad_id INTEGER,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(squad_id) REFERENCES squads(id)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS conversation_participants (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    joined_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    UNIQUE(conversation_id, user_id)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    conversation_id INTEGER NOT NULL,
+    sender_id INTEGER NOT NULL,
+    content TEXT NOT NULL,
+    reply_to INTEGER,
+    reactions TEXT DEFAULT '{}',
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE,
+    FOREIGN KEY(sender_id) REFERENCES users(id),
+    FOREIGN KEY(reply_to) REFERENCES messages(id)
+  );`);
+
+  await run(`CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

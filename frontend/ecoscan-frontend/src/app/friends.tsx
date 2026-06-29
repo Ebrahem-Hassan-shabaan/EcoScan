@@ -220,6 +220,19 @@ export default function FriendsScreen() {
                     >
                       <Ionicons name="leaf" size={14} color={colors.sage} />
                     </TouchableOpacity>
+                      <TouchableOpacity
+                      style={s.chatBtn}
+                      onPress={async () => {
+                        try {
+                          const res = await EcoScanAPI.getOrCreateDirectConversation(userId, friend.id);
+                          router.push({ pathname: "/chat/[id]", params: { id: res.conversation.id } });
+                        } catch (e: any) {
+                          Alert.alert("Error", e.message);
+                        }
+                      }}
+                    >
+                      <Ionicons name="chatbubble" size={14} color={colors.bgPrimary} />
+                    </TouchableOpacity>
                     <TouchableOpacity
                       style={s.squadBtn}
                       onPress={() => handleOpenSquadInvite(friend)}
@@ -474,6 +487,14 @@ const s = StyleSheet.create({
     justifyContent: "center",
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  chatBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: colors.gold,
+    alignItems: "center",
+    justifyContent: "center",
   },
   squadBtn: {
     width: 34,

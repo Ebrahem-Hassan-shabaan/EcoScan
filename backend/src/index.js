@@ -33,6 +33,7 @@ const searchRouter    = require('./routes/search');
 const plannerRouter   = require('./routes/planner');
 const passportRouter  = require('./routes/passport');
 const socialRouter    = require('./routes/social');
+const chatRouter      = require('./routes/chat');
 
 app.use('/api/scan',       scanRouter);
 app.use('/api/user',       userRouter);
@@ -47,6 +48,7 @@ app.use('/api/search',     searchRouter);
 app.use('/api/planner',    plannerRouter);
 app.use('/api/passport',   passportRouter);
 app.use('/api/social',     socialRouter);
+app.use('/api/chat',       chatRouter);
 
 const PORT = process.env.PORT || 4000;
 

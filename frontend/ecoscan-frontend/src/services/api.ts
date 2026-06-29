@@ -493,7 +493,96 @@ export const EcoScanAPI = {
     return res.json();
   },
 
+  // ─── CHAT FUNCTIONS ───────────────────────────────────────────────────────
+
+  getConversations: async (userId: number): Promise<{ conversations: Conversation[] }> => {
+    const res = await fetch(`${BASE_URL}/chat/conversations?userId=${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch conversations');
+    return res.json();
+  },
+
+  getOrCreateDirectConversation: async (userId: number, otherUserId: number): Promise<{ conversation: Conversation }> => {
+    const res = await fetch(`${BASE_URL}/chat/conversations/direct`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, otherUserId }),
+    });
+    if (!res.ok) throw new Error('Failed to get/create conversation');
+    return res.json();
+  },
+
+  getMessages: async (conversationId: number, userId: number, before?: string, limit?: number): Promise<{ messages: ChatMessage[] }> => {
+    let url = `${BASE_URL}/chat/conversations/${conversationId}/messages?userId=${userId}`;
+    if (before) url += `&before=${encodeURIComponent(before)}`;
+    if (limit) url += `&limit=${limit}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('Failed to fetch messages');
+    return res.json();
+  },
+
+  sendMessage: async (conversationId: number, userId: number, content: string, replyTo?: number): Promise<{ message: ChatMessage }> => {
+    const res = await fetch(`${BASE_URL}/chat/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, content, replyTo }),
+    });
+    if (!res.ok) throw new Error('Failed to send message');
+    return res.json();
+  },
+
+  toggleReaction: async (messageId: number, userId: number, emoji: string): Promise<{ success: boolean; reactions: Record<string, string> }> => {
+    const res = await fetch(`${BASE_URL}/chat/messages/${messageId}/reaction`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, emoji }),
+    });
+    if (!res.ok) throw new Error('Failed to toggle reaction');
+    return res.json();
+  },
+
+  getOrCreateSquadConversation: async (squadId: number, userId: number): Promise<{ conversation: Conversation }> => {
+    const res = await fetch(`${BASE_URL}/chat/conversations/squad/${squadId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) throw new Error('Failed to get/create squad conversation');
+    return res.json();
+  },
+
 };
+
+// ─── Chat Interfaces ────────────────────────────────────────────────────────
+export interface ChatParticipant {
+  id: number;
+  name: string;
+}
+
+export interface Conversation {
+  id: number;
+  type: 'direct' | 'squad';
+  name: string | null;
+  squad_id: number | null;
+  created_at: string;
+  last_sender_name: string | null;
+  last_message: string | null;
+  last_message_at: string | null;
+  unread_count: number;
+  participants: ChatParticipant[];
+  squad_name: string | null;
+}
+
+export interface ChatMessage {
+  id: number;
+  conversation_id: number;
+  sender_id: number;
+  sender_name: string;
+  content: string;
+  reply_to: number | null;
+  reply_to_message?: { id: number; content: string; sender_name: string } | null;
+  reactions: Record<string, string>;
+  created_at: string;
+}
 
 // ─── Social Interfaces ──────────────────────────────────────────────────────
 export interface Friend {
