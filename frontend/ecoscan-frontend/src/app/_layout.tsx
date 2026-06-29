@@ -1,9 +1,10 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
+﻿import { DarkTheme, DefaultTheme, ThemeProvider } from "expo-router";
 import { Stack, useRouter, useSegments } from "expo-router";
 import { useColorScheme } from "react-native";
 import { useEffect } from "react";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { AuthStorage } from "@/services/authStorage";
+import OffersSticker from "@/components/offers-sticker";
 import { EcoScanAPI } from "@/services/api";
 
 const AUTH_SCREENS = ["login", "signup", "forgot-password"];
@@ -38,10 +39,10 @@ export default function RootLayout() {
     <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
       <AnimatedSplashOverlay />
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
-        {/* (tabs) shell — AppTabs renders Slot + sticky bottom bar */}
+        {/* (tabs) shell â€” AppTabs renders Slot + sticky bottom bar */}
         <Stack.Screen name="(tabs)" />
 
-        {/* Full-screen flows — no bottom bar */}
+        {/* Full-screen flows â€” no bottom bar */}
         <Stack.Screen name="scan" />
         <Stack.Screen name="results" />
         <Stack.Screen name="redemption" />
@@ -51,6 +52,8 @@ export default function RootLayout() {
         <Stack.Screen name="signup" />
         <Stack.Screen name="forgot-password" />
       </Stack>
+      <OffersSticker />
     </ThemeProvider>
   );
 }
+
