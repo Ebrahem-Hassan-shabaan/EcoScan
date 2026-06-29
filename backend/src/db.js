@@ -283,6 +283,31 @@ async function init() {
       await run(`ALTER TABLE user_streaks ADD COLUMN coins_earned INTEGER DEFAULT 0;`);
     } catch (_) {}
   }
+
+  // ─── Social Layer ──────────────────────────────────────────────────────────
+  await run(`CREATE TABLE IF NOT EXISTS friendships (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    friend_id INTEGER NOT NULL,
+    status TEXT DEFAULT 'pending',
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    FOREIGN KEY(friend_id) REFERENCES users(id),
+    UNIQUE(user_id, friend_id)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    sender_id INTEGER NOT NULL,
+    type TEXT NOT NULL,
+    status TEXT DEFAULT 'unread',
+    related_id INTEGER,
+    message TEXT,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    FOREIGN KEY(sender_id) REFERENCES users(id)
+  );`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

@@ -420,6 +420,100 @@ export const EcoScanAPI = {
       body: JSON.stringify({ email }),
     });
     return res.json();
-  }
+  },
+
+  // ─── SOCIAL FUNCTIONS ─────────────────────────────────────────────────────
+
+  searchUsers: async (query: string, userId: number): Promise<{ users: Friend[] }> => {
+    const res = await fetch(`${BASE_URL}/social/search?query=${encodeURIComponent(query)}&userId=${userId}`);
+    if (!res.ok) throw new Error('Search failed');
+    return res.json();
+  },
+
+  getFriends: async (userId: number): Promise<{ friends: Friend[]; count: number }> => {
+    const res = await fetch(`${BASE_URL}/social/friends?userId=${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch friends');
+    return res.json();
+  },
+
+  sendFriendRequest: async (userId: number, targetEcoId: string): Promise<{ success: boolean; message: string }> => {
+    const res = await fetch(`${BASE_URL}/social/friend-request`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, targetEcoId }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to send request');
+    return data;
+  },
+
+  respondFriendRequest: async (userId: number, notificationId: number, action: 'accept' | 'reject'): Promise<{ success: boolean }> => {
+    const res = await fetch(`${BASE_URL}/social/friend-respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, notificationId, action }),
+    });
+    if (!res.ok) throw new Error('Failed to respond to request');
+    return res.json();
+  },
+
+  getNotifications: async (userId: number): Promise<{ notifications: EcoNotification[]; unread_count: number }> => {
+    const res = await fetch(`${BASE_URL}/social/notifications?userId=${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch notifications');
+    return res.json();
+  },
+
+  markNotificationRead: async (userId: number, notificationId: number): Promise<{ success: boolean }> => {
+    const res = await fetch(`${BASE_URL}/social/mark-read`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, notificationId }),
+    });
+    return res.json();
+  },
+
+  sendSquadInvite: async (userId: number, friendId: number, squadId: number): Promise<{ success: boolean; message: string }> => {
+    const res = await fetch(`${BASE_URL}/social/squad-invite`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, friendId, squadId }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to send squad invite');
+    return data;
+  },
+
+  respondSquadInvite: async (userId: number, notificationId: number, action: 'accept' | 'reject'): Promise<{ success: boolean }> => {
+    const res = await fetch(`${BASE_URL}/social/squad-respond`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, notificationId, action }),
+    });
+    if (!res.ok) throw new Error('Failed to respond to squad invite');
+    return res.json();
+  },
 
 };
+
+// ─── Social Interfaces ──────────────────────────────────────────────────────
+export interface Friend {
+  id: number;
+  eco_id: string;
+  name: string;
+  eco_coins: number;
+  streak: number;
+  friendship_status?: string | null;
+}
+
+export interface EcoNotification {
+  id: number;
+  user_id: number;
+  sender_id: number;
+  sender_name: string;
+  type: 'friend_request' | 'friend_accepted' | 'squad_invite' | 'squad_accepted';
+  status: 'unread' | 'read';
+  related_id?: number;
+  message: string;
+  created_at: string;
+}
+

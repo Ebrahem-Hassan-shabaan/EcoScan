@@ -213,6 +213,7 @@ export default function ProfileScreen() {
   } | null>(null);
   const [loading, setLoading] = useState(true);
   const [farmPage, setFarmPage] = useState(0); // which 4×4 page
+  const [friendsCount, setFriendsCount] = useState(0);
 
   useEffect(() => {
     (async () => {
@@ -221,6 +222,10 @@ export default function ProfileScreen() {
       if (u?.id) {
         try {
           setFarmState(await EcoScanAPI.getFarmState(u.id));
+        } catch (_) {}
+        try {
+          const fr = await EcoScanAPI.getFriends(u.id);
+          setFriendsCount(fr.count || 0);
         } catch (_) {}
       }
       setLoading(false);
@@ -597,6 +602,24 @@ export default function ProfileScreen() {
           <View style={s.actionDivider} />
           <TouchableOpacity
             style={s.actionRow}
+            onPress={() => router.push("/friends" as any)}
+          >
+            <View style={s.actionIcon}>
+              <Ionicons name="people" size={18} color={colors.sageLight} />
+            </View>
+            <Text style={s.actionLabel}>Friends &amp; Social</Text>
+            <View style={s.friendsCountBadge}>
+              <Text style={s.friendsCountText}>{friendsCount}</Text>
+            </View>
+            <Ionicons
+              name="chevron-forward"
+              size={15}
+              color={colors.textMuted}
+            />
+          </TouchableOpacity>
+          <View style={s.actionDivider} />
+          <TouchableOpacity
+            style={s.actionRow}
             onPress={() => router.push("/farm" as any)}
           >
             <View style={s.actionIcon}>
@@ -900,4 +923,19 @@ const s = StyleSheet.create({
     backgroundColor: colors.border,
     marginHorizontal: 16,
   },
+  friendsCountBadge: {
+    backgroundColor: colors.bgCardElevated,
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 3,
+    borderWidth: 1,
+    borderColor: colors.border,
+    marginRight: 4,
+  },
+  friendsCountText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: colors.sageLight,
+  },
 });
+
