@@ -5,6 +5,7 @@ import {
   StyleSheet,
   ScrollView,
   TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Modal,
   Linking,
@@ -361,12 +362,10 @@ function IsoTileSvg({
   cell,
   cx,
   cy,
-  onPress,
 }: {
   cell: CellData;
   cx: number;
   cy: number;
-  onPress: () => void;
 }) {
   const top = { x: cx, y: cy - TH / 2 };
   const right = { x: cx + TW / 2, y: cy };
@@ -381,7 +380,7 @@ function IsoTileSvg({
   const rightCol = cell.isEmpty ? TILE_EMPTY_RIGHT : TILE_RIGHT;
 
   return (
-    <G onPress={onPress}>
+    <G>
       <Polygon
         points={`${left.x},${left.y} ${bot.x},${bot.y} ${botB.x},${botB.y} ${botL.x},${botL.y}`}
         fill={leftCol}
@@ -705,13 +704,31 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                     cell={cell}
                     cx={cx}
                     cy={cy}
+                  />
+                ))}
+              </Svg>
+
+              {tilesWithPos.map(({ cell, cx, cy, idx }) => {
+                if (!cell.tree && !(cell.isNext && !isReadOnly)) return null;
+                return (
+                  <Pressable
+                    key={`tile-hit-${idx}`}
+                    style={[
+                      s.tilePressable,
+                      {
+                        left: cx - TW / 2,
+                        top: cy - TH / 2,
+                        width: TW,
+                        height: TH + WALL_H,
+                      },
+                    ]}
                     onPress={() => {
                       if (cell.isNext && !isReadOnly) setShopModalVisible(true);
                       else if (cell.tree) handleTreePress(cell.tree);
                     }}
                   />
-                ))}
-              </Svg>
+                );
+              })}
 
               {tilesWithPos.map(({ cell, cx, cy, idx }) => {
                 if (!cell.tree) return null;
@@ -1130,6 +1147,7 @@ const s = StyleSheet.create({
 
   isoSection: { paddingHorizontal: PADDING, marginTop: 16 },
   isoCanvas: { position: "relative", width: ISO_CANVAS_W },
+  tilePressable: { position: "absolute", zIndex: 1 },
   treeAbsolute: { position: "absolute" },
 
   legend: { flexDirection: "row", justifyContent: "center", gap: 18, marginTop: 14, marginBottom: 10 },

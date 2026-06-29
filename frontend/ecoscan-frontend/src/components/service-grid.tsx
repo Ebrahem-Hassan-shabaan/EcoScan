@@ -44,9 +44,9 @@ const SERVICES: Service[] = [
     route: "/passport" as Href,
   },
   {
-    icon: "bulb",
-    title: "Daily Advice",
-    description: "Get a daily eco tip, build streaks & earn coins!",
+    icon: "map",
+    title: "Eco Journey",
+    description: "Complete daily lessons, answer MCQs, and build your Insight Chain.",
     route: "/advice" as Href,
     filled: true,
   },

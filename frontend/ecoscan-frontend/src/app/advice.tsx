@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   View,
   Text,
@@ -7,96 +7,120 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
-  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
-import { EcoScanAPI } from "@/services/api";
+import {
+  EcoScanAPI,
+  JourneyLesson,
+  JourneyProgressResult,
+  JourneySubmitResult,
+} from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
+import {
+  CorrectResultModal,
+  DayPickerModal,
+  LessonInfoModal,
+  QuestionModal,
+  WrongResultModal,
+} from "@/components/journey/JourneyModals";
 
-function getStreakTier(s: number) {
-  if (s >= 30) return { label: "Legend", color: "#FF6B35", icon: "trophy", glow: "#FF6B3540" };
-  if (s >= 14) return { label: "Champion", color: "#C0A050", icon: "shield-checkmark", glow: "#C0A05040" };
-  if (s >= 7) return { label: "Dedicated", color: colors.sageLight, icon: "medal", glow: "rgba(168,194,160,0.3)" };
-  if (s >= 3) return { label: "Getting Started", color: colors.gold, icon: "flame", glow: `${colors.gold}30` };
-  return { label: "Newcomer", color: colors.textMuted, icon: "leaf-outline", glow: "transparent" };
-}
+const TOTAL_DAYS = 30;
 
 export default function AdviceScreen() {
   const router = useRouter();
-  const [userId, setUserId] = useState<number>(1);
-  const [advice, setAdvice] = useState<{ advice: string; tip: string } | null>(null);
-  const [collected, setCollected] = useState(false);
-  const [streak, setStreak] = useState(0);
-  const [longestStreak, setLongestStreak] = useState(0);
-  const [coinsEarned, setCoinsEarned] = useState(0);
+  const [userId, setUserId] = useState(1);
+  const [coins, setCoins] = useState(0);
+  const [progress, setProgress] = useState<JourneyProgressResult | null>(null);
+  const [lesson, setLesson] = useState<JourneyLesson | null>(null);
+  const [result, setResult] = useState<JourneySubmitResult | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
-  const [collecting, setCollecting] = useState(false);
-  const [showCelebration, setShowCelebration] = useState(false);
-  const bounceAnim = useRef(new Animated.Value(0)).current;
-  const celebOpacity = useRef(new Animated.Value(0)).current;
+  const [submitting, setSubmitting] = useState(false);
+  const [pickerVisible, setPickerVisible] = useState(false);
+  const [infoVisible, setInfoVisible] = useState(false);
+  const [questionVisible, setQuestionVisible] = useState(false);
+  const [correctVisible, setCorrectVisible] = useState(false);
+  const [wrongVisible, setWrongVisible] = useState(false);
+  const [hasAutoOpened, setHasAutoOpened] = useState(false);
 
-  const loadAdvice = useCallback(async () => {
+  const completed = progress?.lessons_completed || 0;
+  const percent = Math.min(100, (completed / TOTAL_DAYS) * 100);
+  const availableDay = useMemo(
+    () => progress?.days.find((day) => day.status === "available")?.day,
+    [progress]
+  );
+
+  const loadProgress = useCallback(async () => {
     try {
-      const u = await AuthStorage.getUser();
-      const uid = u?.id || 1;
+      const user = await AuthStorage.getUser();
+      const uid = user?.id || 1;
       setUserId(uid);
-      setCoinsEarned(u?.eco_coins || 0);
-      const res = await EcoScanAPI.getDailyAdvice(uid);
-      setAdvice(res.advice);
-      setCollected(res.collected);
-      setStreak(res.streak);
-      setLongestStreak(res.longest_streak);
+      setCoins(user?.eco_coins || 0);
+      const nextProgress = await EcoScanAPI.getJourneyProgress(uid);
+      setProgress(nextProgress);
 
-      if (res.streak === 0 && !res.collected) {
-        setShowCelebration(true);
-        Animated.sequence([
-          Animated.timing(celebOpacity, { toValue: 1, duration: 400, useNativeDriver: true }),
-          Animated.delay(3000),
-          Animated.timing(celebOpacity, { toValue: 0, duration: 500, useNativeDriver: true }),
-        ]).start(() => setShowCelebration(false));
+      if (!hasAutoOpened && nextProgress.can_open_today) {
+        setPickerVisible(true);
+        setHasAutoOpened(true);
       }
-    } catch (e) {
-      console.error(e);
+    } catch (err: any) {
+      Alert.alert("Eco Journey", err.message || "Could not load your journey.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [hasAutoOpened]);
 
-  useEffect(() => { loadAdvice(); }, [loadAdvice]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      void loadProgress();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [loadProgress]);
 
-  const handleCollect = async () => {
-    if (collecting) return;
-    setCollecting(true);
+  const openLesson = async (day: number) => {
     try {
-      const res = await EcoScanAPI.collectDailyAdvice(userId);
-      setCollected(true);
-      setStreak(res.streak);
-      setCoinsEarned((c) => c + res.coins_earned + res.weekly_bonus + res.monthly_bonus);
-
-      Animated.sequence([
-        Animated.timing(bounceAnim, { toValue: 1, duration: 250, useNativeDriver: true }),
-        Animated.timing(bounceAnim, { toValue: 0, duration: 150, useNativeDriver: true }),
-      ]).start();
-
-      if (res.weekly_bonus > 0) {
-        Alert.alert("🔥 Weekly Streak Bonus!", `You earned +${res.weekly_bonus} bonus Eco Coins for a 7-day streak!`);
-      }
-      if (res.monthly_bonus > 0) {
-        Alert.alert("🏆 Monthly Streak Bonus!", `You earned +${res.monthly_bonus} bonus Eco Coins for a 30-day streak!`);
-      }
-    } catch (e: any) {
-      Alert.alert("Error", e.message);
-    } finally {
-      setCollecting(false);
+      const nextLesson = await EcoScanAPI.getJourneyLesson(userId, day);
+      setLesson(nextLesson);
+      setSelectedIndex(null);
+      setPickerVisible(false);
+      setInfoVisible(true);
+    } catch (err: any) {
+      Alert.alert("Eco Journey", err.message || "This day is not available yet.");
     }
   };
 
-  const handleStartQuiz = () => router.push("/quiz");
+  const submitAnswer = async () => {
+    if (!lesson || selectedIndex === null || submitting) return;
+    setSubmitting(true);
+    try {
+      const answerResult = await EcoScanAPI.submitJourneyAnswer(userId, lesson.day, selectedIndex);
+      setResult(answerResult);
+      setQuestionVisible(false);
+      if (answerResult.correct) {
+        const user = await AuthStorage.getUser();
+        if (user) await AuthStorage.saveUser({ ...user, eco_coins: (user.eco_coins || 0) + answerResult.coins_awarded });
+        setCoins((value) => value + answerResult.coins_awarded);
+        setCorrectVisible(true);
+      } else {
+        setWrongVisible(true);
+      }
+    } catch (err: any) {
+      Alert.alert("Eco Journey", err.message || "Could not submit your answer.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
-  const tier = getStreakTier(streak);
+  const closeResult = async () => {
+    setCorrectVisible(false);
+    setWrongVisible(false);
+    setLesson(null);
+    setResult(null);
+    await loadProgress();
+  };
 
   if (loading) {
     return (
@@ -112,121 +136,107 @@ export default function AdviceScreen() {
         <TouchableOpacity style={s.backBtn} onPress={() => router.back()}>
           <Ionicons name="arrow-back" size={20} color={colors.textPrimary} />
         </TouchableOpacity>
-        <Text style={s.headerTitle}>Daily Eco Advice</Text>
+        <Text style={s.headerTitle}>Eco Journey</Text>
         <View style={s.coinBadge}>
           <Ionicons name="star" size={14} color={colors.gold} />
-          <Text style={s.coinBadgeText}>{coinsEarned}</Text>
+          <Text style={s.coinBadgeText}>{coins}</Text>
         </View>
       </View>
 
-      {/* Celebration Overlay */}
-      {showCelebration && (
-        <Animated.View style={[s.celebOverlay, { opacity: celebOpacity }]}>
-          <View style={s.celebContent}>
-            <View style={s.celebIconWrap}>
-              <Ionicons name="leaf" size={40} color={colors.sage} />
-            </View>
-            <Text style={s.celebTitle}>Welcome to Daily Advice! 🌱</Text>
-            <Text style={s.celebSub}>
-              Come back every day for a new eco tip,{"\n"}build your streak, and earn coins!
-            </Text>
-          </View>
-        </Animated.View>
-      )}
-
       <ScrollView contentContainerStyle={s.scroll} showsVerticalScrollIndicator={false}>
-        {/* Streak Card */}
-        <View style={[s.streakCard, { borderColor: tier.color + "40" }]}>
-          <View style={s.streakRow}>
-            <View style={s.streakItem}>
-              <View style={[s.streakIconWrap, { backgroundColor: tier.glow }]}>
-                <Ionicons name={tier.icon as any} size={24} color={tier.color} />
+        <View style={s.howCard}>
+          {[
+            { icon: "book-outline" as const, label: "Read" },
+            { icon: "help-circle-outline" as const, label: "Answer" },
+            { icon: "star-outline" as const, label: "Earn coins" },
+          ].map((item, index) => (
+            <View key={item.label} style={s.stepItem}>
+              <View style={s.stepIcon}>
+                <Ionicons name={item.icon} size={20} color={colors.gold} />
               </View>
-              <Text style={[s.streakCount, { color: tier.color }]}>{streak}</Text>
-              <Text style={s.streakLabel}>day streak</Text>
+              <Text style={s.stepLabel}>{item.label}</Text>
+              {index < 2 && <Ionicons name="chevron-forward" size={14} color={colors.textMuted} />}
             </View>
-            <View style={s.streakDivider} />
-            <View style={s.streakItem}>
-              <Ionicons name="trophy" size={22} color={colors.gold} />
-              <Text style={s.streakCount}>{longestStreak}</Text>
-              <Text style={s.streakLabel}>best streak</Text>
-            </View>
-          </View>
-          <View style={[s.tierBadge, { backgroundColor: tier.glow, borderColor: tier.color + "30" }]}>
-            <Ionicons name={tier.icon as any} size={12} color={tier.color} />
-            <Text style={[s.tierText, { color: tier.color }]}>{tier.label}</Text>
-          </View>
-          {streak >= 7 && (
-            <View style={s.bonusRow}>
-              <Ionicons name="gift" size={14} color={colors.gold} />
-              <Text style={s.bonusText}>
-                {streak >= 30 ? "🏆 Monthly bonus claimed! Come back tomorrow for more!"
-                : streak >= 14 ? "🔥 Champion tier! Keep going for 30-day Legend!"
-                : "✅ Weekly bonus unlocked! Next bonus at 14 days"}
-              </Text>
-            </View>
-          )}
-          {streak === 1 && (
-            <View style={s.firstDayBadge}>
-              <Ionicons name="sparkles" size={14} color={colors.gold} />
-              <Text style={s.firstDayText}>First day done! Come back tomorrow to keep it going 🔥</Text>
-            </View>
-          )}
+          ))}
         </View>
 
-        {/* Advice Card */}
-        <View style={s.adviceCard}>
-          <View style={s.adviceIconWrap}>
-            <Ionicons name="leaf" size={28} color={colors.sage} />
-          </View>
-          <Text style={s.adviceTitle}>Today's Eco Tip</Text>
-          <Text style={s.adviceText}>{advice?.advice}</Text>
-
-          {advice?.tip && (
-            <View style={s.tipBox}>
-              <Ionicons name="bulb" size={14} color={colors.gold} />
-              <Text style={s.tipText}>{advice.tip}</Text>
+        <View style={s.progressCard}>
+          <View style={s.cardHeader}>
+            <View>
+              <Text style={s.cardTitle}>Journey Progress</Text>
+              <Text style={s.cardSub}>{completed} / {TOTAL_DAYS} lessons completed</Text>
             </View>
-          )}
-
-          <Animated.View style={{ transform: [{ scale: bounceAnim }], width: "100%" }}>
-            <TouchableOpacity
-              style={[s.collectBtn, collected && s.collectBtnDone]}
-              onPress={handleCollect}
-              disabled={collected || collecting}
-              activeOpacity={0.85}
-            >
-              {collecting ? (
-                <ActivityIndicator color={colors.bgPrimary} size="small" />
-              ) : collected ? (
-                <>
-                  <Ionicons name="checkmark-circle" size={18} color={colors.bgPrimary} />
-                  <Text style={s.collectBtnText}>Collected +1 Coin</Text>
-                </>
-              ) : (
-                <>
-                  <Ionicons name="leaf" size={18} color={colors.bgPrimary} />
-                  <Text style={s.collectBtnText}>Collect +1 Eco Coin</Text>
-                </>
-              )}
-            </TouchableOpacity>
-          </Animated.View>
+            {availableDay ? (
+              <View style={s.todayPill}>
+                <Ionicons name="play" size={11} color={colors.bgPrimary} />
+                <Text style={s.todayText}>Day {availableDay}</Text>
+              </View>
+            ) : (
+              <View style={s.waitPill}>
+                <Ionicons name="time" size={11} color={colors.gold} />
+                <Text style={s.waitText}>{completed >= TOTAL_DAYS ? "Complete" : "Tomorrow"}</Text>
+              </View>
+            )}
+          </View>
+          <View style={s.progressTrack}>
+            <View style={[s.progressFill, { width: `${percent}%` }]} />
+          </View>
+          <View style={s.milestones}>
+            {[7, 15, 30].map((day) => (
+              <View key={day} style={[s.milestone, completed >= day && s.milestoneDone]}>
+                <Ionicons name={completed >= day ? "checkmark" : "flag-outline"} size={12} color={completed >= day ? colors.bgPrimary : colors.textMuted} />
+                <Text style={[s.milestoneText, completed >= day && s.milestoneTextDone]}>Day {day}</Text>
+              </View>
+            ))}
+          </View>
         </View>
 
-        {/* Quiz Card */}
-        <TouchableOpacity style={s.quizCard} onPress={handleStartQuiz} activeOpacity={0.85}>
-          <View style={s.quizLeft}>
-            <View style={s.quizIconWrap}>
-              <Ionicons name="help-circle" size={22} color={colors.gold} />
-            </View>
-            <View style={s.quizInfo}>
-              <Text style={s.quizTitle}>Eco Quiz</Text>
-              <Text style={s.quizDesc}>Test your eco knowledge & earn up to 10 coins!</Text>
-            </View>
+        <View style={s.chainCard}>
+          <View style={s.chainIcon}>
+            <Ionicons name="bulb" size={25} color={colors.gold} />
           </View>
-          <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          <View style={s.chainCopy}>
+            <Text style={s.cardTitle}>Insight Chain</Text>
+            <Text style={s.cardSub}>Consecutive correct lesson answers</Text>
+          </View>
+          <View style={s.chainStats}>
+            <Text style={s.chainValue}>{progress?.insight_chain || 0}</Text>
+            <Text style={s.chainBest}>Best {progress?.best_insight_chain || 0}</Text>
+          </View>
+        </View>
+
+        <TouchableOpacity style={s.mapBtn} onPress={() => setPickerVisible(true)} activeOpacity={0.85}>
+          <Ionicons name="map" size={18} color={colors.bgPrimary} />
+          <Text style={s.mapBtnText}>Open Day Map</Text>
         </TouchableOpacity>
       </ScrollView>
+
+      <DayPickerModal
+        visible={pickerVisible}
+        days={progress?.days || []}
+        onClose={() => setPickerVisible(false)}
+        onSelectDay={openLesson}
+      />
+      <LessonInfoModal
+        visible={infoVisible}
+        lesson={lesson}
+        onClose={() => setInfoVisible(false)}
+        onContinue={() => {
+          setInfoVisible(false);
+          setQuestionVisible(true);
+        }}
+      />
+      <QuestionModal
+        visible={questionVisible}
+        lesson={lesson}
+        selectedIndex={selectedIndex}
+        submitting={submitting}
+        onSelect={setSelectedIndex}
+        onSubmit={submitAnswer}
+        onClose={() => setQuestionVisible(false)}
+      />
+      <CorrectResultModal visible={correctVisible} result={result} onClose={closeResult} />
+      <WrongResultModal visible={wrongVisible} result={result} onClose={closeResult} />
     </SafeAreaView>
   );
 }
@@ -234,8 +244,7 @@ export default function AdviceScreen() {
 const s = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.bgPrimary },
   loadingBox: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: colors.bgPrimary },
-  scroll: { paddingHorizontal: 20, paddingBottom: 50, paddingTop: 8 },
-
+  scroll: { paddingHorizontal: 20, paddingTop: 10, paddingBottom: 48 },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -251,11 +260,7 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.border,
   },
-  headerTitle: {
-    fontFamily: "PlayfairDisplay_700Bold",
-    fontSize: 20,
-    color: colors.textPrimary,
-  },
+  headerTitle: { fontSize: 21, fontWeight: "800", color: colors.textPrimary },
   coinBadge: {
     flexDirection: "row",
     alignItems: "center",
@@ -267,178 +272,107 @@ const s = StyleSheet.create({
     borderWidth: 1,
     borderColor: "rgba(232,196,106,0.2)",
   },
-  coinBadgeText: { fontSize: 13, fontWeight: "700", color: colors.gold },
-
-  celebOverlay: {
-    ...StyleSheet.absoluteFill,
-    zIndex: 50,
-    justifyContent: "center",
-    alignItems: "center",
-    backgroundColor: "rgba(0,0,0,0.5)",
-  },
-  celebContent: {
-    backgroundColor: colors.bgCard,
-    borderRadius: 24,
-    padding: 32,
-    alignItems: "center",
-    marginHorizontal: 40,
-    borderWidth: 1,
-    borderColor: colors.gold + "40",
-  },
-  celebIconWrap: {
-    width: 72,
-    height: 72,
-    borderRadius: 36,
-    backgroundColor: "rgba(143,168,136,0.15)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  celebTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: colors.textPrimary,
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  celebSub: {
-    fontSize: 13,
-    color: colors.textSecondary,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-
-  streakCard: {
-    backgroundColor: colors.bgCard,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 20,
-    marginBottom: 20,
-    alignItems: "center",
-  },
-  streakRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 24,
-  },
-  streakItem: { alignItems: "center", gap: 4 },
-  streakIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  streakCount: { fontSize: 32, fontWeight: "800" },
-  streakLabel: { fontSize: 11, color: colors.textMuted, fontWeight: "600" },
-  streakDivider: { width: 1, height: 44, backgroundColor: colors.border },
-  tierBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 4,
-    paddingVertical: 4,
-    paddingHorizontal: 12,
-    borderRadius: 20,
-    borderWidth: 1,
-    marginTop: 10,
-  },
-  tierText: { fontSize: 11, fontWeight: "700" },
-  bonusRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 6,
-    marginTop: 14,
-    backgroundColor: "rgba(232,196,106,0.1)",
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-  },
-  bonusText: { fontSize: 12, fontWeight: "600", color: colors.gold, textAlign: "center" },
-  firstDayBadge: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 6,
-    marginTop: 12,
-    backgroundColor: "rgba(232,196,106,0.08)",
-    paddingVertical: 8,
-    paddingHorizontal: 14,
-    borderRadius: 12,
-  },
-  firstDayText: { fontSize: 11, color: colors.gold, fontWeight: "600", flex: 1 },
-
-  adviceCard: {
-    backgroundColor: colors.bgCard,
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 24,
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  adviceIconWrap: {
-    width: 56,
-    height: 56,
-    borderRadius: 28,
-    backgroundColor: "rgba(143,168,136,0.12)",
-    alignItems: "center",
-    justifyContent: "center",
-    marginBottom: 16,
-  },
-  adviceTitle: { fontSize: 17, fontWeight: "700", color: colors.textPrimary, marginBottom: 12 },
-  adviceText: {
-    fontSize: 15,
-    color: colors.textSecondary,
-    lineHeight: 24,
-    textAlign: "center",
-    marginBottom: 16,
-  },
-  tipBox: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 8,
-    backgroundColor: "rgba(232,196,106,0.08)",
-    padding: 14,
-    borderRadius: 14,
-    marginBottom: 20,
-    width: "100%",
-  },
-  tipText: { flex: 1, fontSize: 12, color: colors.textSecondary, lineHeight: 18 },
-  collectBtn: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 8,
-    backgroundColor: colors.sage,
-    paddingVertical: 14,
-    borderRadius: 14,
-    width: "100%",
-  },
-  collectBtnDone: { backgroundColor: colors.tierA },
-  collectBtnText: { fontSize: 15, fontWeight: "700", color: colors.bgPrimary },
-
-  quizCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
+  coinBadgeText: { fontSize: 13, fontWeight: "800", color: colors.gold },
+  howCard: {
     backgroundColor: colors.bgCard,
     borderRadius: 16,
     borderWidth: 1,
     borderColor: colors.border,
     padding: 16,
+    marginBottom: 16,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
-  quizLeft: { flexDirection: "row", alignItems: "center", gap: 14, flex: 1 },
-  quizIconWrap: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: "rgba(232,196,106,0.12)",
+  stepItem: { flexDirection: "row", alignItems: "center", gap: 7 },
+  stepIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     alignItems: "center",
     justifyContent: "center",
+    backgroundColor: "rgba(232,196,106,0.1)",
   },
-  quizInfo: { flex: 1 },
-  quizTitle: { fontSize: 15, fontWeight: "700", color: colors.textPrimary, marginBottom: 2 },
-  quizDesc: { fontSize: 11, color: colors.textMuted, lineHeight: 16 },
+  stepLabel: { color: colors.textPrimary, fontSize: 12, fontWeight: "800" },
+  progressCard: {
+    backgroundColor: colors.bgCard,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: 18,
+    marginBottom: 16,
+  },
+  cardHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 15 },
+  cardTitle: { fontSize: 17, color: colors.textPrimary, fontWeight: "800", marginBottom: 3 },
+  cardSub: { fontSize: 12, color: colors.textMuted, lineHeight: 17 },
+  todayPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: colors.gold,
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  todayText: { color: colors.bgPrimary, fontSize: 11, fontWeight: "800" },
+  waitPill: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    backgroundColor: "rgba(232,196,106,0.08)",
+    borderRadius: 12,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+  },
+  waitText: { color: colors.gold, fontSize: 11, fontWeight: "800" },
+  progressTrack: { height: 9, backgroundColor: colors.bgCardElevated, borderRadius: 8, overflow: "hidden", marginBottom: 14 },
+  progressFill: { height: "100%", backgroundColor: colors.tierA, borderRadius: 8 },
+  milestones: { flexDirection: "row", gap: 8, flexWrap: "wrap" },
+  milestone: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 6,
+    borderRadius: 10,
+    backgroundColor: colors.bgCardElevated,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  milestoneDone: { backgroundColor: colors.tierA, borderColor: colors.tierA },
+  milestoneText: { fontSize: 11, color: colors.textMuted, fontWeight: "800" },
+  milestoneTextDone: { color: colors.bgPrimary },
+  chainCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.bgCard,
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "rgba(232,196,106,0.18)",
+    padding: 18,
+    marginBottom: 16,
+  },
+  chainIcon: {
+    width: 50,
+    height: 50,
+    borderRadius: 25,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(232,196,106,0.1)",
+  },
+  chainCopy: { flex: 1 },
+  chainStats: { alignItems: "center" },
+  chainValue: { fontSize: 30, fontWeight: "900", color: colors.gold },
+  chainBest: { fontSize: 11, color: colors.textMuted, fontWeight: "800" },
+  mapBtn: {
+    backgroundColor: colors.gold,
+    borderRadius: 15,
+    paddingVertical: 15,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+  },
+  mapBtnText: { color: colors.bgPrimary, fontSize: 15, fontWeight: "900" },
 });

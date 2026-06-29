@@ -389,6 +389,46 @@ async function init() {
     created_at TEXT DEFAULT (datetime('now')),
     FOREIGN KEY(user_id) REFERENCES users(id)
   );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS eco_journey_lessons (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    day_number INTEGER NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    category TEXT NOT NULL,
+    coin_reward INTEGER DEFAULT 2,
+    question TEXT NOT NULL,
+    options TEXT NOT NULL,
+    correct_index INTEGER NOT NULL,
+    explanation TEXT NOT NULL,
+    encouragement TEXT NOT NULL
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS eco_journey_progress (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    day_number INTEGER NOT NULL,
+    completed_at TEXT DEFAULT (datetime('now')),
+    answered_correctly INTEGER DEFAULT 0,
+    coins_awarded INTEGER DEFAULT 0,
+    selected_index INTEGER,
+    UNIQUE(user_id, day_number),
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    FOREIGN KEY(day_number) REFERENCES eco_journey_lessons(day_number)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS eco_journey_stats (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    insight_chain INTEGER DEFAULT 0,
+    best_insight_chain INTEGER DEFAULT 0,
+    lessons_completed INTEGER DEFAULT 0,
+    last_completed_date TEXT,
+    last_completed_day INTEGER DEFAULT 0,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
+
+  await run(`CREATE INDEX IF NOT EXISTS idx_eco_journey_progress_user_day ON eco_journey_progress(user_id, day_number);`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

@@ -495,46 +495,28 @@ export const EcoScanAPI = {
 
   // ─── ADVICE & QUIZ FUNCTIONS ─────────────────────────────────────────────
 
-  getDailyAdvice: async (userId: number): Promise<DailyAdviceResult> => {
-    const res = await fetch(`${BASE_URL}/advice/today?userId=${userId}`);
-    if (!res.ok) throw new Error('Failed to fetch daily advice');
+  getJourneyProgress: async (userId: number): Promise<JourneyProgressResult> => {
+    const res = await fetch(`${BASE_URL}/journey/progress?userId=${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch journey progress');
     return res.json();
   },
 
-  collectDailyAdvice: async (userId: number): Promise<CollectAdviceResult> => {
-    const res = await fetch(`${BASE_URL}/advice/collect`, {
+  getJourneyLesson: async (userId: number, day: number): Promise<JourneyLesson> => {
+    const res = await fetch(`${BASE_URL}/journey/lesson/${day}?userId=${userId}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to fetch journey lesson');
+    return data;
+  },
+
+  submitJourneyAnswer: async (userId: number, day: number, selectedIndex: number): Promise<JourneySubmitResult> => {
+    const res = await fetch(`${BASE_URL}/journey/submit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId }),
+      body: JSON.stringify({ userId, day, selectedIndex }),
     });
-    if (!res.ok) throw new Error('Failed to collect daily advice');
-    return res.json();
-  },
-
-  getAdviceStreak: async (userId: number): Promise<AdviceStreakResult> => {
-    const res = await fetch(`${BASE_URL}/advice/streak?userId=${userId}`);
-    if (!res.ok) throw new Error('Failed to fetch streak');
-    return res.json();
-  },
-
-  startQuiz: async (userId: number): Promise<QuizStartResult> => {
-    const res = await fetch(`${BASE_URL}/advice/quiz/start`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId }),
-    });
-    if (!res.ok) throw new Error('Failed to start quiz');
-    return res.json();
-  },
-
-  submitQuiz: async (userId: number, sessionId: number, answers: number[]): Promise<QuizSubmitResult> => {
-    const res = await fetch(`${BASE_URL}/advice/quiz/submit`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId, sessionId, answers }),
-    });
-    if (!res.ok) throw new Error('Failed to submit quiz');
-    return res.json();
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Failed to submit journey answer');
+    return data;
   },
 
   // ─── CHAT FUNCTIONS ───────────────────────────────────────────────────────
@@ -627,58 +609,42 @@ export interface Conversation {
 }
 
 // ─── Advice & Quiz Interfaces ───────────────────────────────────────────────
-export interface DailyAdviceResult {
-  advice: { advice: string; tip: string };
-  collected: boolean;
-  streak: number;
-  longest_streak: number;
-  coins_earned_today: number;
+export type JourneyDayStatus = 'completed' | 'available' | 'waiting' | 'locked';
+
+export interface JourneyDay {
+  day: number;
+  status: JourneyDayStatus;
+  correct?: boolean;
+  unlocks_at?: string;
 }
 
-export interface CollectAdviceResult {
-  success: boolean;
-  already_collected?: boolean;
-  coins_earned: number;
-  weekly_bonus: number;
-  monthly_bonus: number;
-  streak: number;
+export interface JourneyProgressResult {
+  lessons_completed: number;
+  insight_chain: number;
+  best_insight_chain: number;
+  days: JourneyDay[];
+  can_open_today: boolean;
 }
 
-export interface AdviceStreakResult {
-  current_streak: number;
-  longest_streak: number;
-  last_claim_date: string | null;
-  claimed_today: boolean;
-  weekly_bonus_claimed: boolean;
-  monthly_bonus_claimed: boolean;
-}
-
-export interface QuizQuestion {
+export interface JourneyLesson {
+  day: number;
+  title: string;
+  content: string;
+  category: string;
+  coin_reward: number;
   question: string;
   options: string[];
 }
 
-export interface QuizStartResult {
-  session_id: number;
-  questions: QuizQuestion[];
-  existing: boolean;
-}
-
-export interface QuizReviewItem {
-  question: string;
-  options: string[];
-  correctIndex: number;
-  explanation: string;
-  userAnswer: number;
+export interface JourneySubmitResult {
   correct: boolean;
-}
-
-export interface QuizSubmitResult {
-  score: number;
-  total: number;
-  passed: boolean;
+  explanation: string;
+  encouragement: string;
   coins_awarded: number;
-  review: QuizReviewItem[];
+  insight_chain: number;
+  next_day_unlocks_at: string | null;
+  correct_index: number;
+  correct_answer: string;
 }
 
 export interface ChatMessage {

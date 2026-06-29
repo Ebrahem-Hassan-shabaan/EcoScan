@@ -5,21 +5,6 @@ import { useEffect } from "react";
 import { AnimatedSplashOverlay } from "@/components/animated-icon";
 import { AuthStorage } from "@/services/authStorage";
 import { EcoScanAPI } from "@/services/api";
-import { LogBox, Platform } from "react-native";
-
-LogBox.ignoreLogs([
-  "Unknown event handler property `onResponder",
-]);
-
-if (Platform.OS === 'web') {
-  const originalConsoleError = console.error;
-  console.error = (...args: any[]) => {
-    if (typeof args[0] === 'string' && args[0].includes('Unknown event handler property `onResponder')) {
-      return;
-    }
-    originalConsoleError(...args);
-  };
-}
 
 const AUTH_SCREENS = ["login", "signup", "forgot-password"];
 
