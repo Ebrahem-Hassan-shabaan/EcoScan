@@ -608,6 +608,41 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
           )}
         </View>
 
+        {isReadOnly && (
+          <View style={s.friendProfileCard}>
+            <View style={s.friendAvatarRow}>
+              <View style={s.friendAvatar}>
+                <Text style={s.friendAvatarText}>{(viewUserName || "M").charAt(0).toUpperCase()}</Text>
+              </View>
+              <View style={s.friendMeta}>
+                <Text style={s.friendName}>{viewUserName}</Text>
+                <View style={s.friendTierBadge}>
+                  <Ionicons name="ribbon" size={12} color={colors.gold} />
+                  <Text style={s.friendTierText}>{currentTier}</Text>
+                </View>
+              </View>
+            </View>
+            
+            <View style={s.friendStatsGrid}>
+              <View style={s.friendStatItem}>
+                <Ionicons name="leaf" size={16} color={colors.tierA} />
+                <Text style={s.friendStatVal}>{treesPlantedCount}</Text>
+                <Text style={s.friendStatLbl}>Planted</Text>
+              </View>
+              <View style={s.friendStatItem}>
+                <Ionicons name="earth" size={16} color={colors.sageLight} />
+                <Text style={s.friendStatVal}>{farmState?.total_carbon_scanned || 0} kg</Text>
+                <Text style={s.friendStatLbl}>CO2 Saved</Text>
+              </View>
+              <View style={s.friendStatItem}>
+                <Ionicons name="trophy" size={16} color={colors.gold} />
+                <Text style={s.friendStatVal}>{farmState?.challenges_joined || 0}</Text>
+                <Text style={s.friendStatLbl}>Challenges</Text>
+              </View>
+            </View>
+          </View>
+        )}
+
         {/* Stats */}
         <View style={s.summaryRow}>
           {[
@@ -1218,4 +1253,83 @@ const s = StyleSheet.create({
   pageDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.border },
   pageDotActive: { width: 18, backgroundColor: colors.gold },
   pageLabel: { textAlign: "center", fontSize: 11, color: colors.textMuted, marginTop: 6, marginBottom: 4 },
+
+  friendProfileCard: {
+    backgroundColor: colors.bgCard,
+    marginHorizontal: 20,
+    marginTop: 10,
+    borderRadius: 18,
+    borderWidth: 1.5,
+    borderColor: colors.border,
+    padding: 16,
+  },
+  friendAvatarRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14,
+  },
+  friendAvatar: {
+    width: 46,
+    height: 46,
+    borderRadius: 23,
+    backgroundColor: colors.bgCardElevated,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: colors.gold,
+  },
+  friendAvatarText: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: colors.gold,
+  },
+  friendMeta: {
+    flex: 1,
+  },
+  friendName: {
+    fontSize: 16,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginBottom: 3,
+  },
+  friendTierBadge: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  friendTierText: {
+    fontSize: 10,
+    color: colors.gold,
+    fontWeight: "800",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+  },
+  friendStatsGrid: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    backgroundColor: colors.bgCardElevated,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 6,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
+  friendStatItem: {
+    flex: 1,
+    alignItems: "center",
+  },
+  friendStatVal: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: colors.textPrimary,
+    marginTop: 3,
+  },
+  friendStatLbl: {
+    fontSize: 8,
+    color: colors.textMuted,
+    marginTop: 1,
+    textTransform: "uppercase",
+    letterSpacing: 0.3,
+  },
 });

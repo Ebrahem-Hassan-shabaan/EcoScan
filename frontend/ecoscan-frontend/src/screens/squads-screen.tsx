@@ -372,12 +372,23 @@ export default function SquadsScreen() {
                 const rank = index + 1;
                 const isCurrentUser = member.id === userId;
                 return (
-                  <View
+                  <TouchableOpacity
                     key={member.id}
                     style={[
                       styles.row,
                       isCurrentUser && styles.rowHighlighted,
                     ]}
+                    onPress={() => {
+                      if (isCurrentUser) {
+                        router.push("/farm");
+                      } else {
+                        router.push({
+                          pathname: "/farm/[userId]",
+                          params: { userId: member.id.toString(), userName: member.name }
+                        });
+                      }
+                    }}
+                    activeOpacity={0.7}
                   >
                     <View
                       style={[styles.rankBadge, { borderColor: rankColor(rank) }]}
@@ -394,7 +405,7 @@ export default function SquadsScreen() {
                       {isCurrentUser ? " (you)" : ""}
                     </Text>
                     <Text style={styles.memberPoints}>{member.eco_coins} pts</Text>
-                  </View>
+                  </TouchableOpacity>
                 );
               })}
             </View>
