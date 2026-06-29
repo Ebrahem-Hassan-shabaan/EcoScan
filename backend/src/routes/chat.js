@@ -211,6 +211,33 @@ router.post('/conversations/:id/messages', async (req, res) => {
   }
 });
 
+// ─── DELETE /api/chat/messages/:id ──────────────────────────────────────────
+// Delete a message (only sender can delete)
+router.delete('/messages/:id', async (req, res) => {
+  try {
+    const messageId = parseInt(req.params.id);
+    const { userId } = req.body || {};
+
+    if (!userId) {
+      return res.status(400).json({ error: 'userId is required' });
+    }
+
+    const message = await get('SELECT * FROM messages WHERE id = ?', [messageId]);
+    if (!message) return res.status(404).json({ error: 'message_not_found' });
+
+    if (message.sender_id !== parseInt(userId)) {
+      return res.status(403).json({ error: 'You can only delete your own messages' });
+    }
+
+    await run('UPDATE messages SET content = \'[deleted]\', reply_to = NULL, reactions = \'{}\' WHERE id = ?', [messageId]);
+
+    res.json({ success: true });
+  } catch (err) {
+    console.error('[Chat DeleteMessage]', err);
+    res.status(500).json({ error: 'delete_message_error' });
+  }
+});
+
 // ─── POST /api/chat/messages/:id/reaction ───────────────────────────────────
 // Toggle an emoji reaction on a message
 router.post('/messages/:id/reaction', async (req, res) => {

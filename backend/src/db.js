@@ -343,6 +343,52 @@ async function init() {
   );`);
 
   await run(`CREATE INDEX IF NOT EXISTS idx_messages_conv ON messages(conversation_id, created_at);`);
+
+  // ─── Daily Advice & Quiz Tables ──────────────────────────────────────────
+  await run(`CREATE TABLE IF NOT EXISTS advice_apis (
+    id INTEGER PRIMARY KEY,
+    api_key TEXT UNIQUE NOT NULL,
+    provider TEXT NOT NULL,
+    model_name TEXT NOT NULL,
+    daily_limit INTEGER DEFAULT 1000,
+    usage_count INTEGER DEFAULT 0,
+    status TEXT DEFAULT 'ready to work',
+    last_limit_reached TEXT
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS daily_advice (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    advice_text TEXT NOT NULL,
+    date TEXT NOT NULL,
+    coins_awarded INTEGER DEFAULT 1,
+    collected INTEGER DEFAULT 0,
+    FOREIGN KEY(user_id) REFERENCES users(id),
+    UNIQUE(user_id, date)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS daily_advice_streaks (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL UNIQUE,
+    current_streak INTEGER DEFAULT 0,
+    longest_streak INTEGER DEFAULT 0,
+    last_claim_date TEXT,
+    last_weekly_bonus_week INTEGER DEFAULT 0,
+    last_monthly_bonus_month INTEGER DEFAULT 0,
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
+
+  await run(`CREATE TABLE IF NOT EXISTS quiz_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    questions TEXT NOT NULL,
+    score INTEGER DEFAULT 0,
+    total_questions INTEGER NOT NULL,
+    completed INTEGER DEFAULT 0,
+    coins_awarded INTEGER DEFAULT 0,
+    created_at TEXT DEFAULT (datetime('now')),
+    FOREIGN KEY(user_id) REFERENCES users(id)
+  );`);
 }
 
 module.exports = { db, run, get, all, init, DB_PATH };

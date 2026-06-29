@@ -493,6 +493,50 @@ export const EcoScanAPI = {
     return res.json();
   },
 
+  // ─── ADVICE & QUIZ FUNCTIONS ─────────────────────────────────────────────
+
+  getDailyAdvice: async (userId: number): Promise<DailyAdviceResult> => {
+    const res = await fetch(`${BASE_URL}/advice/today?userId=${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch daily advice');
+    return res.json();
+  },
+
+  collectDailyAdvice: async (userId: number): Promise<CollectAdviceResult> => {
+    const res = await fetch(`${BASE_URL}/advice/collect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) throw new Error('Failed to collect daily advice');
+    return res.json();
+  },
+
+  getAdviceStreak: async (userId: number): Promise<AdviceStreakResult> => {
+    const res = await fetch(`${BASE_URL}/advice/streak?userId=${userId}`);
+    if (!res.ok) throw new Error('Failed to fetch streak');
+    return res.json();
+  },
+
+  startQuiz: async (userId: number): Promise<QuizStartResult> => {
+    const res = await fetch(`${BASE_URL}/advice/quiz/start`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) throw new Error('Failed to start quiz');
+    return res.json();
+  },
+
+  submitQuiz: async (userId: number, sessionId: number, answers: number[]): Promise<QuizSubmitResult> => {
+    const res = await fetch(`${BASE_URL}/advice/quiz/submit`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId, sessionId, answers }),
+    });
+    if (!res.ok) throw new Error('Failed to submit quiz');
+    return res.json();
+  },
+
   // ─── CHAT FUNCTIONS ───────────────────────────────────────────────────────
 
   getConversations: async (userId: number): Promise<{ conversations: Conversation[] }> => {
@@ -540,6 +584,16 @@ export const EcoScanAPI = {
     return res.json();
   },
 
+  deleteMessage: async (messageId: number, userId: number): Promise<{ success: boolean }> => {
+    const res = await fetch(`${BASE_URL}/chat/messages/${messageId}`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ userId }),
+    });
+    if (!res.ok) throw new Error('Failed to delete message');
+    return res.json();
+  },
+
   getOrCreateSquadConversation: async (squadId: number, userId: number): Promise<{ conversation: Conversation }> => {
     const res = await fetch(`${BASE_URL}/chat/conversations/squad/${squadId}`, {
       method: 'POST',
@@ -570,6 +624,61 @@ export interface Conversation {
   unread_count: number;
   participants: ChatParticipant[];
   squad_name: string | null;
+}
+
+// ─── Advice & Quiz Interfaces ───────────────────────────────────────────────
+export interface DailyAdviceResult {
+  advice: { advice: string; tip: string };
+  collected: boolean;
+  streak: number;
+  longest_streak: number;
+  coins_earned_today: number;
+}
+
+export interface CollectAdviceResult {
+  success: boolean;
+  already_collected?: boolean;
+  coins_earned: number;
+  weekly_bonus: number;
+  monthly_bonus: number;
+  streak: number;
+}
+
+export interface AdviceStreakResult {
+  current_streak: number;
+  longest_streak: number;
+  last_claim_date: string | null;
+  claimed_today: boolean;
+  weekly_bonus_claimed: boolean;
+  monthly_bonus_claimed: boolean;
+}
+
+export interface QuizQuestion {
+  question: string;
+  options: string[];
+}
+
+export interface QuizStartResult {
+  session_id: number;
+  questions: QuizQuestion[];
+  existing: boolean;
+}
+
+export interface QuizReviewItem {
+  question: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string;
+  userAnswer: number;
+  correct: boolean;
+}
+
+export interface QuizSubmitResult {
+  score: number;
+  total: number;
+  passed: boolean;
+  coins_awarded: number;
+  review: QuizReviewItem[];
 }
 
 export interface ChatMessage {

@@ -125,6 +125,24 @@ export default function ChatRoomScreen() {
     }
   };
 
+  const handleDelete = async (msg: ChatMessage) => {
+    try {
+      await EcoScanAPI.deleteMessage(msg.id, userId);
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === msg.id
+            ? { ...m, content: "[deleted]", reply_to: null, reactions: {}, reply_to_message: undefined }
+            : m
+        )
+      );
+    } catch (e) {
+      console.error(e);
+    }
+    setShowEmojiPicker(false);
+    setLongPressedMsg(null);
+    Animated.timing(fadeAnim, { toValue: 0, duration: 200, useNativeDriver: true }).start();
+  };
+
   const handleReaction = async (msg: ChatMessage, emoji: string) => {
     try {
       const res = await EcoScanAPI.toggleReaction(msg.id, userId, emoji);
@@ -197,23 +215,25 @@ export default function ChatRoomScreen() {
     const showSender = isGroup && (!prevMsg || prevMsg.sender_id !== msg.sender_id);
     const reactions = Object.entries(msg.reactions || {});
     const my = isOwn(msg);
+    const isDeleted = msg.content === "[deleted]";
 
     return (
       <View key={msg.id}>
         {showDaySep && renderDaySeparator(msg.created_at)}
-        {showSender && !my && (
+        {showSender && !my && !isDeleted && (
           <Text style={[s.senderName, { marginLeft: my ? 0 : 12, marginBottom: 2 }]}>
             {msg.sender_name}
           </Text>
         )}
         <TouchableOpacity
           activeOpacity={0.9}
-          onLongPress={() => handleLongPress(msg)}
+          onLongPress={() => !isDeleted && handleLongPress(msg)}
           delayLongPress={400}
+          disabled={isDeleted}
           style={[s.msgRow, my && s.msgRowOwn]}
         >
-          <View style={[s.bubble, my ? s.bubbleOwn : s.bubbleOther]}>
-            {msg.reply_to_message && (
+          <View style={[s.bubble, my ? s.bubbleOwn : s.bubbleOther, isDeleted && s.bubbleDeleted]}>
+            {msg.reply_to_message && !isDeleted && (
               <View style={s.replyPreview}>
                 <View style={s.replyLine} />
                 <View style={s.replyContent}>
@@ -224,10 +244,12 @@ export default function ChatRoomScreen() {
                 </View>
               </View>
             )}
-            <Text style={[s.msgText, my && s.msgTextOwn]}>{msg.content}</Text>
+            <Text style={[s.msgText, my && s.msgTextOwn, isDeleted && s.msgDeleted]}>
+              {isDeleted ? "This message was deleted" : msg.content}
+            </Text>
             <Text style={[s.msgTime, my && s.msgTimeOwn]}>{formatTime(msg.created_at)}</Text>
           </View>
-        </TouchableOpacity>
+        </TouchableOpacity> 
         {reactions.length > 0 && (
           <View style={[s.reactionsRow, my && s.reactionsRowOwn]}>
             {reactions.map(([uid, emoji]) => (
@@ -380,13 +402,24 @@ export default function ChatRoomScreen() {
               ))}
             </View>
             {longPressedMsg && (
-              <TouchableOpacity
-                style={s.replyActionBtn}
-                onPress={() => handleReply(longPressedMsg)}
-              >
-                <Ionicons name="arrow-undo" size={16} color={colors.textPrimary} />
-                <Text style={s.replyActionText}>Reply</Text>
-              </TouchableOpacity>
+              <View style={s.actionRow}>
+                <TouchableOpacity
+                  style={s.replyActionBtn}
+                  onPress={() => handleReply(longPressedMsg)}
+                >
+                  <Ionicons name="arrow-undo" size={16} color={colors.textPrimary} />
+                  <Text style={s.replyActionText}>Reply</Text>
+                </TouchableOpacity>
+                {longPressedMsg.sender_id === userId && (
+                  <TouchableOpacity
+                    style={s.deleteActionBtn}
+                    onPress={() => handleDelete(longPressedMsg)}
+                  >
+                    <Ionicons name="trash-outline" size={16} color="#d9534f" />
+                    <Text style={s.deleteActionText}>Delete</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
             )}
           </View>
         </Animated.View>
@@ -467,6 +500,10 @@ const s = StyleSheet.create({
     backgroundColor: colors.sage,
     borderTopRightRadius: 4,
   },
+  bubbleDeleted: {
+    opacity: 0.5,
+    backgroundColor: colors.bgCardElevated,
+  },
 
   replyPreview: {
     flexDirection: "row",
@@ -489,6 +526,10 @@ const s = StyleSheet.create({
   msgTextOwn: { color: colors.bgPrimary },
   msgTime: { fontSize: 10, color: colors.textMuted, marginTop: 4, alignSelf: "flex-end" },
   msgTimeOwn: { color: "rgba(255,255,255,0.7)" },
+  msgDeleted: {
+    fontStyle: "italic",
+    color: colors.textMuted,
+  },
 
   senderName: { fontSize: 11, fontWeight: "700", color: colors.sageLight },
 
@@ -629,4 +670,21 @@ const s = StyleSheet.create({
     borderColor: colors.border,
   },
   replyActionText: { fontSize: 14, fontWeight: "600", color: colors.textPrimary },
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  deleteActionBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    paddingVertical: 12,
+    backgroundColor: "rgba(217,83,79,0.08)",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "rgba(217,83,79,0.2)",
+  },
+  deleteActionText: { fontSize: 14, fontWeight: "600", color: "#d9534f" },
 });

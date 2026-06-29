@@ -29,7 +29,7 @@ async function resetExpiredKeys(tableName) {
  * @returns {Promise<{ api_key: string, provider: string, model_name: string }|null>}
  */
 async function getApiKey(type) {
-  const tableName = type === 'vision' ? 'vision_apis' : 'reasoning_apis';
+  const tableName = type === 'vision' ? 'vision_apis' : type === 'advice' ? 'advice_apis' : 'reasoning_apis';
   
   // 1. Reset expired keys
   await resetExpiredKeys(tableName);
@@ -85,7 +85,7 @@ async function getApiKey(type) {
  * @param {string} apiKey - The key that was used
  */
 async function incrementUsage(type, apiKey) {
-  const tableName = type === 'vision' ? 'vision_apis' : 'reasoning_apis';
+  const tableName = type === 'vision' ? 'vision_apis' : type === 'advice' ? 'advice_apis' : 'reasoning_apis';
   
   try {
     // Increment usage
@@ -114,7 +114,7 @@ async function incrementUsage(type, apiKey) {
  * @param {string} apiKey - The key that failed
  */
 async function markLimitReached(type, apiKey) {
-  const tableName = type === 'vision' ? 'vision_apis' : 'reasoning_apis';
+  const tableName = type === 'vision' ? 'vision_apis' : type === 'advice' ? 'advice_apis' : 'reasoning_apis';
   
   try {
     await run(
