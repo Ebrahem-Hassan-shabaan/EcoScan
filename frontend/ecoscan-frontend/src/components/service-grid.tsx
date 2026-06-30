@@ -43,13 +43,6 @@ const SERVICES: Service[] = [
     description: "View your total impact and carbon savings breakdown.",
     route: "/passport" as Href,
   },
-  {
-    icon: "map",
-    title: "Eco Journey",
-    description: "Complete daily lessons, answer MCQs, and build your Insight Chain.",
-    route: "/advice" as Href,
-    filled: true,
-  },
 ];
 
 export default function ServiceGrid() {

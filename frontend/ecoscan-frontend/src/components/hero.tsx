@@ -1,23 +1,118 @@
+import { useState, useCallback } from "react";
 import {
   View,
   Text,
   StyleSheet,
   ImageBackground,
   TouchableOpacity,
+  Alert,
 } from "react-native";
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors, fonts } from "@/theme/colors";
-
-const HERO_IMAGE_URL =
-  "https://images.unsplash.com/photo-1542838132-92c53300491e?w=900&q=80";
+import { EcoScanAPI } from "@/services/api";
+import { AuthStorage } from "@/services/authStorage";
+import { emitCoinsChanged } from "@/services/coinEvents";
+import {
+  DayPickerModal,
+  LessonInfoModal,
+  QuestionModal,
+  CorrectResultModal,
+  WrongResultModal,
+} from "@/components/journey/JourneyModals";
+import type { JourneyLesson, JourneySubmitResult, JourneyDay } from "@/services/api";
 
 export default function Hero() {
   const router = useRouter();
 
+  const [userId, setUserId] = useState(1);
+  const [lesson, setLesson] = useState<JourneyLesson | null>(null);
+  const [result, setResult] = useState<JourneySubmitResult | null>(null);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [lessonVisible, setLessonVisible] = useState(false);
+  const [questionVisible, setQuestionVisible] = useState(false);
+  const [correctVisible, setCorrectVisible] = useState(false);
+  const [wrongVisible, setWrongVisible] = useState(false);
+  const [days, setDays] = useState<JourneyDay[]>([]);
+  const [dayPickerVisible, setDayPickerVisible] = useState(false);
+
+  const loadDayMap = useCallback(async () => {
+    try {
+      const user = await AuthStorage.getUser();
+      const uid = user?.id || 1;
+      setUserId(uid);
+
+      const progress = await EcoScanAPI.getJourneyProgress(uid);
+      setDays(progress.days);
+      setDayPickerVisible(true);
+    } catch {
+      Alert.alert("Error", "Could not load day map.");
+    }
+  }, []);
+
+  const handleSelectDay = useCallback(async (day: number) => {
+    try {
+      const user = await AuthStorage.getUser();
+      const uid = user?.id || 1;
+      const dayLesson = await EcoScanAPI.getJourneyLesson(uid, day);
+      setLesson(dayLesson);
+      setSelectedIndex(null);
+      setDayPickerVisible(false);
+      setLessonVisible(true);
+    } catch {
+      Alert.alert("Error", "Could not load this lesson.");
+    }
+  }, []);
+
+  const handleReadAnswer = useCallback(() => {
+    setLessonVisible(false);
+    setQuestionVisible(true);
+  }, []);
+
+  const submitAnswer = useCallback(async () => {
+    if (!lesson || selectedIndex === null || submitting) return;
+    setSubmitting(true);
+    try {
+      const answerResult = await EcoScanAPI.submitJourneyAnswer(
+        userId,
+        lesson.day,
+        selectedIndex,
+      );
+      setResult(answerResult);
+      setQuestionVisible(false);
+      if (answerResult.correct) {
+        try {
+          await EcoScanAPI.updateEcoCoins(
+            userId,
+            answerResult.coins_awarded,
+            "award",
+          );
+          emitCoinsChanged();
+        } catch {
+          /* fallback handled by modal display */
+        }
+        setCorrectVisible(true);
+      } else {
+        setWrongVisible(true);
+      }
+    } catch {
+      Alert.alert("Error", "Could not submit your answer.");
+    } finally {
+      setSubmitting(false);
+    }
+  }, [lesson, selectedIndex, submitting, userId]);
+
+  const closeResult = useCallback(() => {
+    setCorrectVisible(false);
+    setWrongVisible(false);
+    setLesson(null);
+    setResult(null);
+  }, []);
+
   return (
     <ImageBackground
-      source={{ uri: HERO_IMAGE_URL }}
+      source={{ uri: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=900&q=80" }}
       style={styles.bg}
       imageStyle={styles.image}
     >
@@ -42,21 +137,52 @@ export default function Hero() {
             <Text style={styles.primaryButtonText}>Scan now</Text>
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.secondaryButton} activeOpacity={0.85}>
+          <TouchableOpacity
+            style={styles.secondaryButton}
+            activeOpacity={0.85}
+            onPress={loadDayMap}
+          >
             <View style={styles.secondaryIconWrap}>
-              <Ionicons
-                name="information"
-                size={16}
-                color={colors.textPrimary}
-              />
+              <Ionicons name="bulb" size={16} color={colors.textPrimary} />
             </View>
             <View>
-              <Text style={styles.secondaryLabel}>How it works</Text>
-              <Text style={styles.secondaryValue}>under 2 seconds</Text>
+              <Text style={styles.secondaryLabel}>Learn & Earn</Text>
             </View>
           </TouchableOpacity>
         </View>
       </View>
+
+      <DayPickerModal
+        visible={dayPickerVisible}
+        days={days}
+        onClose={() => setDayPickerVisible(false)}
+        onSelectDay={handleSelectDay}
+      />
+      <LessonInfoModal
+        visible={lessonVisible}
+        lesson={lesson}
+        onClose={() => setLessonVisible(false)}
+        onContinue={handleReadAnswer}
+      />
+      <QuestionModal
+        visible={questionVisible}
+        lesson={lesson}
+        selectedIndex={selectedIndex}
+        submitting={submitting}
+        onSelect={setSelectedIndex}
+        onSubmit={submitAnswer}
+        onClose={() => setQuestionVisible(false)}
+      />
+      <CorrectResultModal
+        visible={correctVisible}
+        result={result}
+        onClose={closeResult}
+      />
+      <WrongResultModal
+        visible={wrongVisible}
+        result={result}
+        onClose={closeResult}
+      />
     </ImageBackground>
   );
 }
@@ -132,11 +258,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   secondaryLabel: {
-    fontSize: 10,
-    color: colors.textSecondary,
-  },
-  secondaryValue: {
-    fontSize: 12,
+    fontSize: 13,
     fontWeight: "700",
     color: colors.textPrimary,
   },

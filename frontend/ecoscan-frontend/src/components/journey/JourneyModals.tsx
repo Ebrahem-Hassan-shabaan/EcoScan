@@ -28,7 +28,8 @@ export function DayPickerModal({ visible, days, onClose, onSelectDay }: DayPicke
               <Ionicons name="close" size={20} color={colors.textPrimary} />
             </TouchableOpacity>
           </View>
-          <ScrollView contentContainerStyle={s.dayGrid} showsVerticalScrollIndicator={false}>
+          <Text style={s.subtitle}>Pick a day, read the lesson, answer the question, earn coins.</Text>
+          <ScrollView style={{ maxHeight: 140 }} contentContainerStyle={s.dayGrid} showsVerticalScrollIndicator={false}>
             {days.map((day) => {
               const enabled = day.status === "available";
               return (
@@ -259,6 +260,7 @@ const s = StyleSheet.create({
     backgroundColor: colors.bgCardElevated,
   },
   title: { fontSize: 22, fontWeight: "800", color: colors.textPrimary, marginBottom: 12 },
+  subtitle: { fontSize: 12, color: colors.textSecondary, textAlign: "center", marginBottom: 16, lineHeight: 17 },
   kicker: { fontSize: 12, fontWeight: "800", color: colors.gold, textTransform: "uppercase", letterSpacing: 0.5 },
   body: { fontSize: 14, color: colors.textSecondary, lineHeight: 22, marginBottom: 16 },
   dayGrid: { flexDirection: "row", flexWrap: "wrap", gap: 9, paddingBottom: 4 },
