@@ -9,25 +9,23 @@ import {
   Dimensions,
   ScrollView,
   Alert,
+  AppState,
+  Modal,
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { MOCK_OFFERS, Offer } from "@/data/mockOffers";
+import { EcoScanAPI } from "@/services/api";
 import { PromoStorage } from "@/services/promoStorage";
 import { AuthStorage } from "@/services/authStorage";
+import { onCoinsChanged } from "@/services/coinEvents";
 
 const { width: SCREEN_WIDTH, height: SCREEN_HEIGHT } = Dimensions.get("window");
 const BADGE_SIZE = 48;
 const CARD_WIDTH = Math.min(SCREEN_WIDTH - 32, 320);
 const EDGE_PADDING = 12;
-const TAB_BAR_HEIGHT = 62;
-
-function getDefaultPosition() {
-  return {
-    x: SCREEN_WIDTH - BADGE_SIZE - EDGE_PADDING,
-    y: SCREEN_HEIGHT - TAB_BAR_HEIGHT - BADGE_SIZE - 100,
-  };
-}
+const CARD_ESTIMATE = 380;
 
 function getSide(posX: number) {
   return posX + BADGE_SIZE / 2 < SCREEN_WIDTH / 2 ? "left" : "right";
@@ -41,13 +39,30 @@ export default function OffersSticker() {
   const [ready, setReady] = useState(false);
   const [side, setSide] = useState<"left" | "right">("right");
   const [redeemedIds, setRedeemedIds] = useState<string[]>([]);
+  const [cardDirection, setCardDirection] = useState<"down" | "up">("down");
+  const [promoOffer, setPromoOffer] = useState<Offer | null>(null);
 
-  const defaultPos = getDefaultPosition();
+  const insets = useSafeAreaInsets();
+  const defaultPos = useMemo(() => ({
+    x: SCREEN_WIDTH - BADGE_SIZE - EDGE_PADDING,
+    y: insets.top + 60,
+  }), [insets.top]);
   const pan = useRef(new Animated.ValueXY(defaultPos)).current;
   const currentPos = useRef({ ...defaultPos });
   const offsetRef = useRef({ x: 0, y: 0 });
   const [cardVisible, setCardVisible] = useState(false);
   const cardOpacity = useRef(new Animated.Value(0)).current;
+
+  const refreshCoins = useCallback(async () => {
+    try {
+      const user = await AuthStorage.getUser();
+      const uid = user?.id || 1;
+      const balance = await EcoScanAPI.updateEcoCoins(uid, 0, "award");
+      setCoins(balance.eco_coins);
+    } catch {
+      // keep existing coinns
+    }
+  }, []);
 
   useEffect(() => {
     (async () => {
@@ -62,13 +77,7 @@ export default function OffersSticker() {
         const redeemed = await PromoStorage.getRedeemedOffers();
         setRedeemedIds(redeemed);
 
-        const savedBal = await PromoStorage.getSavedBalance();
-        if (savedBal !== null) {
-          setCoins(savedBal);
-        } else {
-          const user = await AuthStorage.getUser();
-          setCoins(user?.eco_coins ?? 0);
-        }
+        await refreshCoins();
 
         const savedPos = await PromoStorage.getPosition();
         const pos = savedPos ?? defaultPos;
@@ -84,7 +93,17 @@ export default function OffersSticker() {
         setReady(true);
       }
     })();
-  }, []);
+  }, [refreshCoins, defaultPos, pan]);
+
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") {
+        refreshCoins();
+      }
+    });
+    const unsubCoins = onCoinsChanged(() => { refreshCoins(); });
+    return () => { sub.remove(); unsubCoins(); };
+  }, [refreshCoins]);
 
   const animateCard = useCallback(
     (show: boolean) => {
@@ -108,11 +127,31 @@ export default function OffersSticker() {
     [cardOpacity],
   );
 
+  const returnToDefault = useCallback(() => {
+    const pos = defaultPos;
+    Animated.spring(pan, {
+      toValue: { x: pos.x, y: pos.y },
+      useNativeDriver: true,
+      tension: 80,
+      friction: 10,
+    }).start();
+    currentPos.current = { ...pos };
+    setSide(getSide(pos.x));
+    PromoStorage.setPosition(pos.x, pos.y);
+  }, [defaultPos, pan]);
+
   const toggleExpanded = useCallback(() => {
     const next = !expanded;
     setExpanded(next);
+    if (next) {
+      const badgeTop = currentPos.current.y;
+      const opensUp = badgeTop + BADGE_SIZE + CARD_ESTIMATE > SCREEN_HEIGHT - 20;
+      setCardDirection(opensUp ? "up" : "down");
+    } else {
+      returnToDefault();
+    }
     animateCard(next);
-  }, [expanded, animateCard]);
+  }, [expanded, animateCard, returnToDefault]);
 
   const snapToEdge = useCallback(() => {
     const { x, y } = currentPos.current;
@@ -180,26 +219,25 @@ export default function OffersSticker() {
       );
       return;
     }
-    const newBalance = coins - offer.coinCost;
-    setCoins(newBalance);
+    try {
+      const user = await AuthStorage.getUser();
+      const uid = user?.id || 1;
+      const result = await EcoScanAPI.updateEcoCoins(uid, offer.coinCost, "deduct");
+      setCoins(result.eco_coins);
+    } catch {
+      Alert.alert("Error", "Could not process redemption. Please try again.");
+      return;
+    }
     setRedeemedIds((prev) => [...prev, offer.id]);
-    await Promise.all([
-      PromoStorage.saveBalance(newBalance),
-      PromoStorage.addRedeemedOffer(offer.id),
-    ]);
-    Alert.alert(
-      "Offer Redeemed!",
-      "Promo Code: " +
-        offer.promoCode +
-        "\n\nRemaining balance: " +
-        newBalance +
-        " coins\n\nShow this code at " +
-        offer.partner +
-        " to get your discount!",
-    );
+    await PromoStorage.addRedeemedOffer(offer.id);
+    setPromoOffer(offer);
   };
 
   if (!ready || dismissed || !isAuth) return null;
+
+  const availableOffers = MOCK_OFFERS.filter(
+    (o) => coins >= o.coinCost && !redeemedIds.includes(o.id),
+  ).length;
 
   return (
     <Animated.View
@@ -215,7 +253,7 @@ export default function OffersSticker() {
         <Ionicons name="gift" size={20} color={colors.gold} />
         {!expanded && (
           <View style={styles.coinBadge}>
-            <Text style={styles.coinBadgeText}>{coins}</Text>
+            <Text style={styles.coinBadgeText}>{availableOffers}</Text>
           </View>
         )}
       </View>
@@ -225,7 +263,7 @@ export default function OffersSticker() {
           style={[
             styles.card,
             { opacity: cardOpacity, width: CARD_WIDTH },
-            { position: "absolute", top: BADGE_SIZE + 8, left: side === "right" ? -(CARD_WIDTH - BADGE_SIZE) : 0 },
+            { position: "absolute", top: cardDirection === "up" ? -(CARD_ESTIMATE + 8) : BADGE_SIZE + 8, left: side === "right" ? -(CARD_WIDTH - BADGE_SIZE) : 0 },
           ]}
           pointerEvents="auto"
         >
@@ -323,6 +361,49 @@ export default function OffersSticker() {
           </ScrollView>
         </Animated.View>
       )}
+
+      <Modal
+        visible={promoOffer !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setPromoOffer(null)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            <View style={styles.modalIconWrap}>
+              <Ionicons name="gift" size={32} color={colors.gold} />
+            </View>
+            <Text style={styles.modalTitle}>Offer Redeemed!</Text>
+
+            {promoOffer && (
+              <>
+                <Text style={styles.modalPartner}>{promoOffer.partner}</Text>
+                <Text style={styles.modalSubtitle}>{promoOffer.title}</Text>
+
+                <View style={styles.promoCodeWrap}>
+                  <Text style={styles.promoCodeLabel}>Promo Code</Text>
+                  <Text style={styles.promoCodeValue}>{promoOffer.promoCode}</Text>
+                </View>
+
+                <View style={styles.instructionsWrap}>
+                  <Ionicons name="information-circle" size={14} color={colors.gold} />
+                  <Text style={styles.instructionsText}>
+                    {promoOffer.instructions}
+                  </Text>
+                </View>
+              </>
+            )}
+
+            <TouchableOpacity
+              style={styles.modalDoneBtn}
+              onPress={() => setPromoOffer(null)}
+              activeOpacity={0.7}
+            >
+              <Text style={styles.modalDoneText}>Done</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </Animated.View>
   );
 }
@@ -515,6 +596,105 @@ const styles = StyleSheet.create({
   usedBtnText: {
     color: colors.textMuted,
     fontSize: 10,
+    fontWeight: "700",
+  },
+
+  // ─── Promo modal ─────────────────────────────────────────────
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: "rgba(0,0,0,0.65)",
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  modalCard: {
+    width: 300,
+    backgroundColor: colors.bgCard,
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    paddingVertical: 28,
+    paddingHorizontal: 22,
+    alignItems: "center",
+  },
+  modalIconWrap: {
+    width: 60,
+    height: 60,
+    borderRadius: 30,
+    backgroundColor: colors.bgSection,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: colors.gold,
+  },
+  modalTitle: {
+    color: colors.textPrimary,
+    fontSize: 18,
+    fontWeight: "800",
+    marginBottom: 4,
+  },
+  modalPartner: {
+    color: colors.gold,
+    fontSize: 11,
+    fontWeight: "700",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginTop: 4,
+  },
+  modalSubtitle: {
+    color: colors.textSecondary,
+    fontSize: 14,
+    fontWeight: "600",
+    marginBottom: 18,
+    textAlign: "center",
+  },
+  promoCodeWrap: {
+    width: "100%",
+    backgroundColor: colors.bgSection,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: colors.gold,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    marginBottom: 14,
+  },
+  promoCodeLabel: {
+    color: colors.textMuted,
+    fontSize: 10,
+    fontWeight: "600",
+    textTransform: "uppercase",
+    letterSpacing: 0.5,
+    marginBottom: 4,
+  },
+  promoCodeValue: {
+    color: colors.gold,
+    fontSize: 22,
+    fontWeight: "800",
+    letterSpacing: 2,
+  },
+  instructionsWrap: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 6,
+    marginBottom: 20,
+    paddingHorizontal: 4,
+  },
+  instructionsText: {
+    color: colors.textSecondary,
+    fontSize: 12,
+    flex: 1,
+    lineHeight: 17,
+  },
+  modalDoneBtn: {
+    backgroundColor: colors.gold,
+    paddingHorizontal: 36,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  modalDoneText: {
+    color: colors.bgPrimary,
+    fontSize: 14,
     fontWeight: "700",
   },
 });

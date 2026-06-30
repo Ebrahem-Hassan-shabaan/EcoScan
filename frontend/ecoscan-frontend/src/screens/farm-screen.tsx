@@ -35,6 +35,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, FarmStateResult, PlantedTree } from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
+import { onCoinsChanged, emitCoinsChanged } from "@/services/coinEvents";
 
 const BASE_URL = (() => {
   if (typeof window !== "undefined")
@@ -74,56 +75,17 @@ const TILE_EMPTY_RIGHT = "#07100c";
 const TILE_NEXT_TOP = "#1e3028";
 const BORDER = "#2d5438";
 
-// ─── Tree catalogues ─────────────────────────────────────────────────────────
-const TREE_CATALOGUE = [
-  {
-    id: "acacia",
-    name: "Acacia Tree",
-    description: "Hardy desert tree that fixes nitrogen. Great for dry areas.",
-    cost: 50,
-    icon: "🌿",
-    tier: "common",
-    charity: "Green Future Egypt",
-  },
-  {
-    id: "olive",
-    name: "Olive Tree",
-    description: "Ancient Mediterranean tree. Lives for thousands of years.",
-    cost: 75,
-    icon: "🫒",
-    tier: "common",
-    charity: "Nile Delta Greening",
-  },
-  {
-    id: "pomegranate",
-    name: "Pomegranate Tree",
-    description: "Fruit-bearing tree packed with antioxidants and beauty.",
-    cost: 100,
-    icon: "🍎",
-    tier: "common",
-    charity: "Sinai Reforestation",
-  },
-  {
-    id: "cedar",
-    name: "Cedar of Lebanon",
-    description: "Rare and majestic cedar. Symbol of strength and eternity.",
-    cost: 250,
-    icon: "🌲",
-    tier: "rare",
-    requiresUpgrade: "rare_seed",
-    charity: "Sinai Reforestation",
-  },
-  {
-    id: "baobab",
-    name: "Baobab Tree",
-    description: "The Tree of Life. Stores thousands of litres of water.",
-    cost: 500,
-    icon: "🌳",
-    tier: "legendary",
-    requiresUpgrade: "legendary_seed",
-    charity: "Green Future Egypt",
-  },
+// ─── Tree stages ─────────────────────────────────────────────────────────────
+const TREE_STAGES = [
+  { id: "sapling", name: "Sapling Tree",     cost: 30,  icon: "🌱", growthStage: "sapling" },
+  { id: "young",   name: "Young Tree",       cost: 150, icon: "🌿", growthStage: "young" },
+  { id: "mature",  name: "Mature Tree",      cost: 400, icon: "🌳", growthStage: "mature" },
 ];
+
+const UPGRADE_COST_MAP: Record<string, number> = {
+  sapling: 150,
+  young: 315,
+};
 
 // ─── Upgrades catalogue ───────────────────────────────────────────────────────
 const UPGRADES = [
@@ -438,6 +400,14 @@ function getBadges(f: FarmStateResult | null) {
   ];
 }
 
+function getTierColor(tier: string) {
+  if (tier === "legendary") return colors.gold;
+  if (tier === "epic") return "#ff7aaa";
+  if (tier === "rare") return "#b07aff";
+  if (tier === "uncommon") return colors.sage;
+  return colors.tierA;
+}
+
 type FarmScreenProps = { viewUserId?: number; viewUserName?: string };
 
 export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps) {
@@ -456,6 +426,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
   const [upgradeModal, setUpgradeModal] = useState<(typeof UPGRADES)[0] | null>(null);
   const [purchasingUpgrade, setPurchasingUpgrade] = useState(false);
   const [plantingTree, setPlantingTree] = useState(false);
+  const [upgradingTree, setUpgradingTree] = useState(false);
 
   const [activeTab, setActiveTab] = useState<"farm" | "badges" | "upgrades">("farm");
   const [farmPage, setFarmPage] = useState(0);
@@ -477,7 +448,8 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
   useEffect(() => {
     const t = setTimeout(fetchFarm, 0);
     const unsub = navigation.addListener("focus", fetchFarm);
-    return () => { clearTimeout(t); unsub(); };
+    const unsubCoins = onCoinsChanged(() => { fetchFarm(); });
+    return () => { clearTimeout(t); unsub(); unsubCoins(); };
   }, [navigation, fetchFarm]);
 
   const handleTreePress = useCallback((tree: PlantedTree) => {
@@ -485,24 +457,15 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
     setTreeModalVisible(true);
   }, []);
 
-  const handlePlantTree = async (tree: typeof TREE_CATALOGUE[0]) => {
+  const handlePlantTree = async (tree: typeof TREE_STAGES[0]) => {
     setPlantingTree(true);
     try {
-      const res = await fetch(`${BASE_URL}/farm/plant`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: currentUserId, treeType: tree.name, cost: tree.cost }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        Alert.alert("Not enough coins", `You need ${tree.cost} Eco Coins to plant this tree.`);
-        return;
-      }
+      await EcoScanAPI.plantTree(currentUserId, tree.growthStage, tree.cost);
       setShopModalVisible(false);
       await fetchFarm();
-      Alert.alert("🌱 Tree Planted!", `Your ${tree.name} has been planted with ${data.charity}!\nCertificate: ${data.certificate_id}`);
+      Alert.alert("🌱 Tree Planted!", `Your ${tree.name} has been planted!`);
     } catch (e) {
-      Alert.alert("Error", "Could not plant tree. Please try again.");
+      Alert.alert("Not enough coins", `You need ${tree.cost} Eco Coins to plant this tree.`);
     } finally {
       setPlantingTree(false);
     }
@@ -527,11 +490,29 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
       }
       setUpgradeModal(null);
       await fetchFarm();
+      emitCoinsChanged();
       Alert.alert("⚡ Upgrade Purchased!", `${upgrade.name} is now active on your farm!`);
     } catch (e) {
       Alert.alert("Error", "Could not purchase upgrade. Please try again.");
     } finally {
       setPurchasingUpgrade(false);
+    }
+  };
+
+  const handleUpgradeTree = async () => {
+    if (!selectedTree) return;
+    const cost = UPGRADE_COST_MAP[selectedTree.growth_stage];
+    if (!cost) return;
+    setUpgradingTree(true);
+    try {
+      const result = await EcoScanAPI.upgradeTree(currentUserId, selectedTree.id, cost);
+      setTreeModalVisible(false);
+      await fetchFarm();
+      Alert.alert("🌿 Tree Upgraded!", `Your tree advanced to the next stage!`);
+    } catch (e) {
+      Alert.alert("Not enough coins", `You need ${cost} Eco Coins to upgrade this tree.`);
+    } finally {
+      setUpgradingTree(false);
     }
   };
 
@@ -569,18 +550,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
     })
     .sort((a, b) => a.col + a.row - (b.col + b.row));
 
-  const availableTrees = TREE_CATALOGUE.filter((t) => {
-    if (!t.requiresUpgrade) return true;
-    return ownedUpgrades.includes(t.requiresUpgrade);
-  });
-
-  const getTierColor = (tier: string) => {
-    if (tier === "legendary") return colors.gold;
-    if (tier === "epic") return "#ff7aaa";
-    if (tier === "rare") return "#b07aff";
-    if (tier === "uncommon") return colors.sage;
-    return colors.tierA;
-  };
+  const availableTrees = TREE_STAGES; 
 
   return (
     <SafeAreaView style={s.root} edges={["top", "bottom"]}>
@@ -880,7 +850,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                 <Ionicons name="close" size={22} color={colors.textPrimary} />
               </TouchableOpacity>
             </View>
-            <Text style={s.shopSubtitle}>Choose a tree to plant on your farm</Text>
+            <Text style={s.shopSubtitle}>Choose a growth stage for your tree</Text>
             <View style={s.coinRow}>
               <Ionicons name="star" size={14} color={colors.gold} />
               <Text style={s.coinRowText}>{ecoCoins} Eco Coins available</Text>
@@ -888,19 +858,12 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
             <ScrollView showsVerticalScrollIndicator={false}>
               {availableTrees.map((tree) => {
                 const canAfford = ecoCoins >= tree.cost;
-                const tierColor = getTierColor(tree.tier);
                 return (
                   <View key={tree.id} style={[s.treeShopCard, !canAfford && { opacity: 0.55 }]}>
                     <Text style={s.treeShopIcon}>{tree.icon}</Text>
                     <View style={{ flex: 1 }}>
-                      <View style={s.upgradeNameRow}>
-                        <Text style={s.treeShopName}>{tree.name}</Text>
-                        <View style={[s.upgradeTierBadge, { backgroundColor: `${tierColor}20`, borderColor: `${tierColor}50` }]}>
-                          <Text style={[s.upgradeTierText, { color: tierColor }]}>{tree.tier.toUpperCase()}</Text>
-                        </View>
-                      </View>
-                      <Text style={s.treeShopDesc}>{tree.description}</Text>
-                      <Text style={s.treeShopCharity}>🤝 {tree.charity}</Text>
+                      <Text style={s.treeShopName}>{tree.name}</Text>
+                      {(tree as any).description ? <Text style={s.treeShopDesc}>{(tree as any).description}</Text> : null}
                     </View>
                     <TouchableOpacity
                       style={[s.treeShopBtn, !canAfford && s.upgradeBtnOff]}
@@ -919,15 +882,6 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                   </View>
                 );
               })}
-              {TREE_CATALOGUE.filter((t) => t.requiresUpgrade && !ownedUpgrades.includes(t.requiresUpgrade)).map((tree) => (
-                <View key={tree.id} style={[s.treeShopCard, { opacity: 0.4 }]}>
-                  <Text style={s.treeShopIcon}>🔒</Text>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.treeShopName}>{tree.name}</Text>
-                    <Text style={s.treeShopDesc}>Purchase the required upgrade to unlock this tree.</Text>
-                  </View>
-                </View>
-              ))}
             </ScrollView>
           </View>
         </View>
@@ -939,7 +893,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
           <View style={s.overlay}>
             <View style={s.modalBox}>
               <View style={s.modalHeader}>
-                <Text style={s.modalTitle}>{selectedTree.tree_type}</Text>
+                <Text style={s.modalTitle}>🌳 Tree Details</Text>
                 <TouchableOpacity onPress={() => setTreeModalVisible(false)}>
                   <Ionicons name="close" size={22} color={colors.textPrimary} />
                 </TouchableOpacity>
@@ -956,7 +910,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                 <Text style={s.plantedAt}>Planted: {new Date(selectedTree.planted_at).toLocaleDateString()}</Text>
               </View>
 
-              {/* Timer section for sapling/young */}
+              {/* Timer section for sapling/young — default growth */}
               {selectedTree.growth_stage !== "mature" && (
                 <View style={s.timerCard}>
                   <Ionicons name="timer-outline" size={18} color={colors.gold} />
@@ -976,6 +930,37 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                 </View>
               )}
 
+              {/* Special Offer — Upgrade Now */}
+              {selectedTree.growth_stage !== "mature" && (() => {
+                const upgradeCost = UPGRADE_COST_MAP[selectedTree.growth_stage];
+                const canAffordUpgrade = ecoCoins >= upgradeCost;
+                return (
+                  <View style={[s.timerCard, { borderColor: colors.gold, borderWidth: 1.5, marginTop: 8 }]}>
+                    <Ionicons name="flash" size={18} color={colors.gold} />
+                    <View style={{ marginLeft: 10, flex: 1 }}>
+                      <Text style={s.timerTitle}>Special Offer — Upgrade Now</Text>
+                      <Text style={s.timerValue}>
+                        Instantly advance to {selectedTree.growth_stage === "sapling" ? "Young" : "Mature"} for {upgradeCost} coins
+                      </Text>
+                    </View>
+                    <TouchableOpacity
+                      style={[s.treeShopBtn, !canAffordUpgrade && s.upgradeBtnOff]}
+                      disabled={!canAffordUpgrade || upgradingTree}
+                      onPress={handleUpgradeTree}
+                    >
+                      {upgradingTree ? (
+                        <ActivityIndicator size="small" color={colors.bgPrimary} />
+                      ) : (
+                        <>
+                          <Ionicons name="star" size={10} color={canAffordUpgrade ? colors.bgPrimary : colors.textMuted} />
+                          <Text style={[s.upgradeBtnText, !canAffordUpgrade && { color: colors.textMuted }]}>{upgradeCost}</Text>
+                        </>
+                      )}
+                    </TouchableOpacity>
+                  </View>
+                );
+              })()}
+
               {/* Mature celebration */}
               {selectedTree.growth_stage === "mature" && (
                 <View style={[s.timerCard, { borderColor: `${colors.tierA}40` }]}>
@@ -983,30 +968,6 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                   <Text style={[s.timerTitle, { marginLeft: 10, color: colors.tierA }]}>Fully mature! This tree is thriving 🌳</Text>
                 </View>
               )}
-
-              {/* Info rows */}
-              <View style={s.coordCard}>
-                <View style={s.infoRow}>
-                  <Ionicons name="location-outline" size={15} color={colors.gold} />
-                  <Text style={s.infoText}>GPS: <Text style={s.bold}>{selectedTree.coordinate_lat}, {selectedTree.coordinate_lng}</Text></Text>
-                </View>
-                <View style={s.infoRow}>
-                  <Ionicons name="ribbon-outline" size={15} color={colors.gold} />
-                  <Text style={s.infoText}>Charity: <Text style={s.bold}>{selectedTree.charity_partner}</Text></Text>
-                </View>
-                <View style={s.infoRow}>
-                  <Ionicons name="document-text-outline" size={15} color={colors.gold} />
-                  <Text style={s.infoText}>ID: <Text style={s.bold}>{selectedTree.certificate_id}</Text></Text>
-                </View>
-              </View>
-
-              <TouchableOpacity
-                style={s.mapBtn}
-                onPress={() => Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${selectedTree.coordinate_lat},${selectedTree.coordinate_lng}`)}
-              >
-                <Ionicons name="map" size={15} color={colors.bgPrimary} />
-                <Text style={s.mapBtnText}>View on Google Maps</Text>
-              </TouchableOpacity>
             </View>
           </View>
         </Modal>

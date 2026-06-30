@@ -6,6 +6,7 @@
   promoCode: string;
   coinCost: number;
   icon: string;
+  instructions: string;
 }
 
 export const MOCK_OFFERS: Offer[] = [
@@ -17,6 +18,7 @@ export const MOCK_OFFERS: Offer[] = [
     promoCode: "ECO_ETI20",
     coinCost: 50,
     icon: "wifi",
+    instructions: "Show this code at any Etisalate branch when purchasing a data bundle.",
   },
   {
     id: "abuouf",
@@ -26,6 +28,7 @@ export const MOCK_OFFERS: Offer[] = [
     promoCode: "ABUOUF3",
     coinCost: 30,
     icon: "water",
+    instructions: "Show this code at checkout when buying any 3 juice bottles at Abuouf.",
   },
   {
     id: "tbs",
@@ -35,6 +38,7 @@ export const MOCK_OFFERS: Offer[] = [
     promoCode: "TBS_GREEN15",
     coinCost: 75,
     icon: "rose",
+    instructions: "Present this code at The Body Shop counter to get 15% off natural products.",
   },
   {
     id: "seoudi",
@@ -44,6 +48,7 @@ export const MOCK_OFFERS: Offer[] = [
     promoCode: "SEOUDI25",
     coinCost: 40,
     icon: "cart",
+    instructions: "Use this code at Seoudi Market checkout for purchases over 200 EGP.",
   },
   {
     id: "cilantro",
@@ -53,5 +58,6 @@ export const MOCK_OFFERS: Offer[] = [
     promoCode: "CILANTROB1G1",
     coinCost: 35,
     icon: "cafe",
+    instructions: "Show this code when ordering any specialty drink at Cilantro to get the second one free.",
   },
 ];

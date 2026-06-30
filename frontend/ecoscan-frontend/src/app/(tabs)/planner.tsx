@@ -9,6 +9,7 @@ import { colors } from '@/theme/colors';
 import BackButton from '@/components/BackButton';
 import { AuthStorage } from '@/services/authStorage';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { emitCoinsChanged } from '@/services/coinEvents';
 import { Ionicons } from '@expo/vector-icons';
 
 const BASE_URL = (() => {
@@ -492,6 +493,7 @@ export default function PlannerScreen() {
       });
       const data = await res.json();
       if (data.success) {
+        emitCoinsChanged();
         // Set encouragement message based on level choice
         let alertTitle = '';
         let encouragingMsg = '';
@@ -549,6 +551,7 @@ export default function PlannerScreen() {
         await AsyncStorage.setItem('eco_plan_challenge_logs', JSON.stringify(newIncrements));
 
         if (data.completed) {
+          emitCoinsChanged();
           Alert.alert('🎉 Challenge Completed!', `Outstanding! You completed the weekly challenge and earned +${data.reward_coins} Eco Coins!`);
         } else {
           Alert.alert('✅ Progress Updated', `Weekly challenge progress logged: ${data.progress}/${data.target}`);

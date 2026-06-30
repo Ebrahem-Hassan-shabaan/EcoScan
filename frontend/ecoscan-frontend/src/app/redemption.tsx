@@ -5,6 +5,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, DonationResult } from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
+import { onCoinsChanged } from "@/services/coinEvents";
 
 export default function RedemptionScreen() {
   const [coins, setCoins] = useState<number>(0);
@@ -33,6 +34,10 @@ export default function RedemptionScreen() {
       }
     }
     loadCoins();
+    const unsubCoins = onCoinsChanged(() => {
+      loadCoins();
+    });
+    return unsubCoins;
   }, []);
 
   const handleDonate = async (amount: number) => {

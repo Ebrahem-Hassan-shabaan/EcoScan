@@ -19,6 +19,7 @@ import {
   JourneySubmitResult,
 } from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
+import { onCoinsChanged } from "@/services/coinEvents";
 import {
   CorrectResultModal,
   DayPickerModal,
@@ -53,12 +54,21 @@ export default function AdviceScreen() {
     [progress]
   );
 
-  const loadProgress = useCallback(async () => {
+  const loadProgress = useCallback(async (refreshCoins = false) => {
     try {
       const user = await AuthStorage.getUser();
       const uid = user?.id || 1;
       setUserId(uid);
-      setCoins(user?.eco_coins || 0);
+      if (refreshCoins) {
+        try {
+          const stats = await EcoScanAPI.getUserStats(uid);
+          setCoins(stats.user.eco_coins);
+        } catch {
+          setCoins(user?.eco_coins || 0);
+        }
+      } else {
+        setCoins(user?.eco_coins || 0);
+      }
       const nextProgress = await EcoScanAPI.getJourneyProgress(uid);
       setProgress(nextProgress);
 
@@ -75,9 +85,10 @@ export default function AdviceScreen() {
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      void loadProgress();
+      void loadProgress(true);
     }, 0);
-    return () => clearTimeout(timer);
+    const unsubCoins = onCoinsChanged(() => { loadProgress(true); });
+    return () => { clearTimeout(timer); unsubCoins(); };
   }, [loadProgress]);
 
   const openLesson = async (day: number) => {
@@ -100,9 +111,12 @@ export default function AdviceScreen() {
       setResult(answerResult);
       setQuestionVisible(false);
       if (answerResult.correct) {
-        const user = await AuthStorage.getUser();
-        if (user) await AuthStorage.saveUser({ ...user, eco_coins: (user.eco_coins || 0) + answerResult.coins_awarded });
-        setCoins((value) => value + answerResult.coins_awarded);
+        try {
+          const result = await EcoScanAPI.updateEcoCoins(userId, answerResult.coins_awarded, "award");
+          setCoins(result.eco_coins);
+        } catch {
+          setCoins((value) => value + answerResult.coins_awarded);
+        }
         setCorrectVisible(true);
       } else {
         setWrongVisible(true);

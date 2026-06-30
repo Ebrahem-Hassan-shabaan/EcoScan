@@ -1,5 +1,6 @@
 import { Platform } from "react-native";
 import Constants from "expo-constants";
+import { emitCoinsChanged } from "./coinEvents";
 
 // Dynamically determine the backend URL based on the platform and host configuration
 const getBaseUrl = () => {
@@ -254,7 +255,9 @@ export const EcoScanAPI = {
       const errData = await res.json();
       throw new Error(errData.error || "Donation failed");
     }
-    return res.json();
+    const donationResult = await res.json();
+    emitCoinsChanged();
+    return donationResult;
   },
 
   getFarmState: async (userId: number = 1): Promise<FarmStateResult> => {
@@ -263,14 +266,40 @@ export const EcoScanAPI = {
     return res.json();
   },
 
-  plantTree: async (userId: number = 1, saplings: number = 5): Promise<PlantTreeResult> => {
+  plantTree: async (userId: number = 1, growth_stage: string = "sapling", cost: number = 30): Promise<any> => {
     const res = await fetch(`${BASE_URL}/farm/plant`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId, saplings }),
+      body: JSON.stringify({ userId, treeType: growth_stage, growth_stage, cost }),
     });
     if (!res.ok) throw new Error("Planting tree failed");
-    return res.json();
+    const plantResult = await res.json();
+    emitCoinsChanged();
+    return plantResult;
+  },
+
+  updateEcoCoins: async (userId: number, amount: number, operation: "award" | "deduct"): Promise<{ eco_coins: number }> => {
+    const res = await fetch(`${BASE_URL}/user/eco-coins`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, amount, operation }),
+    });
+    if (!res.ok) throw new Error("Coin operation failed");
+    const coinsResult = await res.json();
+    if (amount !== 0) emitCoinsChanged();
+    return coinsResult;
+  },
+
+  upgradeTree: async (userId: number, treeId: number, cost: number): Promise<{ success: boolean; tree: any; eco_coins: number }> => {
+    const res = await fetch(`${BASE_URL}/farm/upgrade-tree`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, treeId, cost }),
+    });
+    if (!res.ok) throw new Error("Tree upgrade failed");
+    const upgradeResult = await res.json();
+    emitCoinsChanged();
+    return upgradeResult;
   },
 
   getLeaderboard: async (): Promise<LeaderboardResult> => {
@@ -377,6 +406,7 @@ export const EcoScanAPI = {
           console.error("Failed to log receipt item scan success:", e);
         }
       }
+      emitCoinsChanged();
     }
     return scanData;
   },

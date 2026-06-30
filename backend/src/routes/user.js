@@ -116,4 +116,35 @@ router.post('/scan-success', async (req, res) => {
   }
 });
 
+// POST /api/user/eco-coins — generic deduct / award endpoint
+router.post('/eco-coins', async (req, res) => {
+  try {
+    const { userId = 1, amount = 0, operation = 'award' } = req.body || {};
+    if (!['award', 'deduct'].includes(operation)) {
+      return res.status(400).json({ error: 'invalid_operation' });
+    }
+    if (amount < 0) {
+      return res.status(400).json({ error: 'invalid_amount' });
+    }
+
+    const user = await get('SELECT * FROM users WHERE id = ?', [userId]);
+    if (!user) return res.status(404).json({ error: 'user_not_found' });
+
+    if (operation === 'deduct') {
+      if (user.eco_coins < amount) {
+        return res.status(400).json({ error: 'insufficient_coins' });
+      }
+      await run('UPDATE users SET eco_coins = eco_coins - ? WHERE id = ?', [amount, userId]);
+    } else {
+      await run('UPDATE users SET eco_coins = eco_coins + ? WHERE id = ?', [amount, userId]);
+    }
+
+    const updated = await get('SELECT eco_coins FROM users WHERE id = ?', [userId]);
+    res.json({ eco_coins: updated.eco_coins });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'eco_coins_error' });
+  }
+});
+
 module.exports = router;

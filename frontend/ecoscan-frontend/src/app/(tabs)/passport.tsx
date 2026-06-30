@@ -11,6 +11,7 @@ import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { AuthStorage } from "@/services/authStorage";
+import { onCoinsChanged } from "@/services/coinEvents";
 
 const BASE_URL = (() => {
   if (typeof window !== "undefined")
@@ -63,6 +64,10 @@ export default function CarbonPassportScreen() {
       }
     }
     load();
+    const unsubCoins = onCoinsChanged(() => {
+      load();
+    });
+    return unsubCoins;
   }, []);
 
   if (loading) {

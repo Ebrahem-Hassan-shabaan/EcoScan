@@ -11,6 +11,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors } from "@/theme/colors";
 import { EcoScanAPI, FarmStateResult } from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
+import { onCoinsChanged } from "@/services/coinEvents";
 
 import { useNavigation } from "expo-router";
 
@@ -55,9 +56,14 @@ export default function ImpactBanner() {
       loadData();
     });
 
+    const unsubCoins = onCoinsChanged(() => {
+      loadData();
+    });
+
     return () => {
       clearTimeout(timer);
       unsubscribe();
+      unsubCoins();
     };
   }, [navigation]);
 

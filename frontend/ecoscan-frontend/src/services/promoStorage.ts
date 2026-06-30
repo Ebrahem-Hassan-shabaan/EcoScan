@@ -4,8 +4,6 @@ const DISMISSED_KEY = 'ecoscan_promo_dismissed';
 const POSITION_X_KEY = 'ecoscan_promo_position_x';
 const POSITION_Y_KEY = 'ecoscan_promo_position_y';
 const REDEEMED_KEY = 'ecoscan_promo_redeemed';
-const BALANCE_KEY = 'ecoscan_promo_balance';
-
 async function getStorage() {
   if (Platform.OS === 'web') return null;
   try {
@@ -85,23 +83,4 @@ export const PromoStorage = {
     } catch { console.warn('[PromoStorage] Could not save redeemed offers.'); }
   },
 
-  getSavedBalance: async (): Promise<number | null> => {
-    const store = await getStorage();
-    if (!store) {
-      const raw = localStorage.getItem(BALANCE_KEY);
-      return raw ? parseInt(raw, 10) : null;
-    }
-    try {
-      const raw = await store.getItem(BALANCE_KEY);
-      return raw ? parseInt(raw, 10) : null;
-    } catch { return null; }
-  },
-
-  saveBalance: async (coins: number): Promise<void> => {
-    const store = await getStorage();
-    if (!store) { localStorage.setItem(BALANCE_KEY, String(coins)); return; }
-    try {
-      await store.setItem(BALANCE_KEY, String(coins));
-    } catch { console.warn('[PromoStorage] Could not save balance.'); }
-  },
 };

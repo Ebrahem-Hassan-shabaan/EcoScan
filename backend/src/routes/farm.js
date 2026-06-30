@@ -83,11 +83,10 @@ router.get('/state', async (req, res) => {
   }
 });
 
-// POST /api/farm/plant
-// Milestone reached: unlock tree planting
+// POST /api/farm/plant — plant a tree at a given growth stage
 router.post('/plant', async (req, res) => {
   try {
-    const { userId = 1, treeType = 'Acacia Tree', cost = 50 } = req.body || {};
+    const { userId = 1, treeType = 'Tree', cost = 30, growth_stage = 'sapling' } = req.body || {};
     const user = await get('SELECT * FROM users WHERE id = ?', [userId]);
     if (!user) return res.status(404).json({ error: 'user_not_found' });
 
@@ -97,28 +96,29 @@ router.post('/plant', async (req, res) => {
 
     await run('UPDATE users SET eco_coins = eco_coins - ? WHERE id = ?', [cost, userId]);
 
+    const stageDurationMs = 10 * 24 * 60 * 60 * 1000;
+    let plantedAt = new Date().toISOString();
+    if (growth_stage === 'young') {
+      plantedAt = new Date(Date.now() - stageDurationMs).toISOString();
+    } else if (growth_stage === 'mature') {
+      plantedAt = new Date(Date.now() - 2 * stageDurationMs).toISOString();
+    }
+
     const charities = ['Green Future Egypt', 'Sinai Reforestation', 'Nile Delta Greening'];
-    
     const lat = (30.0444 + (Math.random() * 0.1 - 0.05)).toFixed(4);
     const lng = (31.2357 + (Math.random() * 0.1 - 0.05)).toFixed(4);
     const certId = `CERT-${userId}-${Date.now()}`;
     const charity = charities[Math.floor(Math.random() * charities.length)];
-    const todayStr = new Date().toISOString(); // Using full ISO string for precise time tracking
 
-    // Record the newly planted tree in DB
     await run(
       `INSERT INTO planted_trees (user_id, tree_type, growth_coins, growth_stage, coordinate_lat, coordinate_lng, charity_partner, certificate_id, planted_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [userId, treeType, 50, 'sapling', lat, lng, charity, certId, todayStr]
+      [userId, treeType, 50, 'sapling', lat, lng, charity, certId, plantedAt]
     );
 
     res.json({
       success: true,
       trees_planted: 1,
-      coordinates: { lat, lng },
-      certificate_id: certId,
-      charity: charity,
-      tree_type: treeType
     });
   } catch (err) {
     console.error(err);
@@ -153,6 +153,66 @@ router.post('/upgrade', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ error: 'upgrade_error' });
+  }
+});
+
+// POST /api/farm/upgrade-tree — instantly advance a tree to its next stage
+router.post('/upgrade-tree', async (req, res) => {
+  try {
+    const { userId = 1, treeId, cost } = req.body || {};
+    const user = await get('SELECT * FROM users WHERE id = ?', [userId]);
+    if (!user) return res.status(404).json({ error: 'user_not_found' });
+
+    const tree = await get('SELECT * FROM planted_trees WHERE id = ? AND user_id = ?', [treeId, userId]);
+    if (!tree) return res.status(404).json({ error: 'tree_not_found' });
+
+    // Compute growth speed factor (same as /state)
+    const upgrades = await all('SELECT upgrade_id FROM user_upgrades WHERE user_id = ?', [userId]);
+    const upgradeIds = upgrades.map(u => u.upgrade_id);
+    let growthSpeedFactor = 1.0;
+    if (upgradeIds.includes('fertiliser')) growthSpeedFactor += 0.2;
+    if (upgradeIds.includes('advanced_irrigation')) growthSpeedFactor += 0.3;
+    const stageDurationMs = (10 / growthSpeedFactor) * 24 * 60 * 60 * 1000;
+
+    const plantedDate = new Date(tree.planted_at).getTime();
+    const ageMs = Date.now() - plantedDate;
+
+    let currentStage = 'sapling';
+    if (ageMs >= 2 * stageDurationMs) currentStage = 'mature';
+    else if (ageMs >= stageDurationMs) currentStage = 'young';
+
+    if (currentStage === 'mature') {
+      return res.status(400).json({ error: 'already_mature' });
+    }
+
+    if (user.eco_coins < cost) {
+      return res.status(400).json({ error: 'insufficient_coins' });
+    }
+
+    // Backdate planted_at to the next stage threshold
+    const newPlantedAt = currentStage === 'sapling'
+      ? new Date(Date.now() - stageDurationMs).toISOString()
+      : new Date(Date.now() - 2 * stageDurationMs).toISOString();
+
+    await run('UPDATE planted_trees SET planted_at = ? WHERE id = ?', [newPlantedAt, treeId]);
+    await run('UPDATE users SET eco_coins = eco_coins - ? WHERE id = ?', [cost, userId]);
+
+    const updatedUser = await get('SELECT eco_coins FROM users WHERE id = ?', [userId]);
+    const updatedTree = await get('SELECT * FROM planted_trees WHERE id = ?', [treeId]);
+
+    const newAgeMs = Date.now() - new Date(updatedTree.planted_at).getTime();
+    let newStage = 'sapling';
+    if (newAgeMs >= 2 * stageDurationMs) newStage = 'mature';
+    else if (newAgeMs >= stageDurationMs) newStage = 'young';
+
+    res.json({
+      success: true,
+      tree: { ...updatedTree, growth_stage: newStage },
+      eco_coins: updatedUser.eco_coins,
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'upgrade_tree_error' });
   }
 });
 

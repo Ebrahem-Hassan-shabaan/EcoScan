@@ -15,6 +15,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { colors, fonts } from "@/theme/colors";
 import { ProductScanResult, ReceiptScanResult } from "@/services/api";
 import { AuthStorage } from "@/services/authStorage";
+import { emitCoinsChanged } from "@/services/coinEvents";
 import ComingSoonModal from "@/components/ComingSoonModal";
 
 const BASE_URL = (() => {
@@ -97,6 +98,7 @@ export default function ResultsScreen() {
       if (res.ok && data.success) {
         setChallengeLogged(true);
         if (data.completed) {
+          emitCoinsChanged();
           setChallengeMessage(
             `🎉 Challenge completed! Earned +${data.reward_coins} Eco Coins!`,
           );
@@ -273,6 +275,7 @@ export default function ResultsScreen() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, carbon_kg: activeFootprint }),
       });
+      emitCoinsChanged();
       setShowCelebration(false);
     } catch (err) {
       console.error("Failed to log scan reward:", err);
