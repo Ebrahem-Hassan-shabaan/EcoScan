@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useCallback } from "react";
+﻿import { useState, useEffect, useRef, useCallback, useMemo } from "react";
 import {
   View,
   Text,
@@ -114,11 +114,6 @@ export default function OffersSticker() {
     animateCard(next);
   }, [expanded, animateCard]);
 
-  const toggleRef = useRef(toggleExpanded);
-  useEffect(() => {
-    toggleRef.current = toggleExpanded;
-  }, [toggleExpanded]);
-
   const snapToEdge = useCallback(() => {
     const { x, y } = currentPos.current;
     const centerX = x + BADGE_SIZE / 2;
@@ -140,29 +135,31 @@ export default function OffersSticker() {
     PromoStorage.setPosition(endX, endY);
   }, [pan]);
 
-  const panResponder = useRef(
-    PanResponder.create({
-      onStartShouldSetPanResponder: () => true,
-      onMoveShouldSetPanResponder: () => true,
-      onPanResponderGrant: () => {
-        offsetRef.current = { ...currentPos.current };
-      },
-      onPanResponderMove: (_, gesture) => {
-        const x = offsetRef.current.x + gesture.dx;
-        const y = offsetRef.current.y + gesture.dy;
-        pan.x.setValue(x);
-        pan.y.setValue(y);
-        currentPos.current = { x, y };
-      },
-      onPanResponderRelease: (_, gesture) => {
-        if (Math.abs(gesture.dx) < 6 && Math.abs(gesture.dy) < 6) {
-          toggleRef.current();
-        } else {
-          snapToEdge();
-        }
-      },
-    }),
-  ).current;
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          offsetRef.current = { ...currentPos.current };
+        },
+        onPanResponderMove: (_, gesture) => {
+          const x = offsetRef.current.x + gesture.dx;
+          const y = offsetRef.current.y + gesture.dy;
+          pan.x.setValue(x);
+          pan.y.setValue(y);
+          currentPos.current = { x, y };
+        },
+        onPanResponderRelease: (_, gesture) => {
+          if (Math.abs(gesture.dx) < 6 && Math.abs(gesture.dy) < 6) {
+            toggleExpanded();
+          } else {
+            snapToEdge();
+          }
+        },
+      }),
+    [toggleExpanded, snapToEdge],
+  );
 
   const dismissForever = async () => {
     // session-only dismiss
@@ -214,21 +211,13 @@ export default function OffersSticker() {
       ]}
       pointerEvents="box-none"
     >
-      <View
-        {...panResponder.panHandlers}
-        style={[
-          styles.badgeWrap,
-          { alignItems: side === "left" ? "flex-start" : "flex-end" },
-        ]}
-      >
-        <View style={styles.badge}>
-          <Ionicons name="gift" size={20} color={colors.gold} />
-          {!expanded && (
-            <View style={styles.coinBadge}>
-              <Text style={styles.coinBadgeText}>{coins}</Text>
-            </View>
-          )}
-        </View>
+      <View {...panResponder.panHandlers} style={styles.badge}>
+        <Ionicons name="gift" size={20} color={colors.gold} />
+        {!expanded && (
+          <View style={styles.coinBadge}>
+            <Text style={styles.coinBadgeText}>{coins}</Text>
+          </View>
+        )}
       </View>
 
       {cardVisible && (
@@ -236,7 +225,7 @@ export default function OffersSticker() {
           style={[
             styles.card,
             { opacity: cardOpacity, width: CARD_WIDTH },
-            side === "right" && { alignSelf: "flex-end" },
+            { position: "absolute", top: BADGE_SIZE + 8, left: side === "right" ? -(CARD_WIDTH - BADGE_SIZE) : 0 },
           ]}
           pointerEvents="auto"
         >
@@ -340,14 +329,12 @@ export default function OffersSticker() {
 
 const styles = StyleSheet.create({
   container: {
+    width: BADGE_SIZE,
     position: "absolute",
     top: 0,
     left: 0,
     zIndex: 9999,
     elevation: 9999,
-  },
-  badgeWrap: {
-    width: BADGE_SIZE + 8,
   },
   badge: {
     width: BADGE_SIZE,
