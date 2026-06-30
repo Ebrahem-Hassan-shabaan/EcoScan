@@ -21,24 +21,42 @@ type TopNavProps = {
 };
 
 const TYPE_ICON: Record<string, { icon: any; color: string; bg: string }> = {
-  friend_request:  { icon: "person-add",        color: colors.gold,      bg: "rgba(232,196,106,0.12)" },
-  friend_accepted: { icon: "checkmark-circle",   color: colors.tierA,     bg: "rgba(127,176,105,0.12)" },
-  squad_invite:    { icon: "people",             color: colors.sageLight, bg: "rgba(168,194,160,0.12)" },
-  squad_accepted:  { icon: "trophy",             color: colors.gold,      bg: "rgba(232,196,106,0.12)" },
+  friend_request: {
+    icon: "person-add",
+    color: colors.gold,
+    bg: "rgba(232,196,106,0.12)",
+  },
+  friend_accepted: {
+    icon: "checkmark-circle",
+    color: colors.tierA,
+    bg: "rgba(127,176,105,0.12)",
+  },
+  squad_invite: {
+    icon: "people",
+    color: colors.sageLight,
+    bg: "rgba(168,194,160,0.12)",
+  },
+  squad_accepted: {
+    icon: "trophy",
+    color: colors.gold,
+    bg: "rgba(232,196,106,0.12)",
+  },
 };
 
 export default function TopNav({ rightAction }: TopNavProps = {}) {
   const router = useRouter();
-  const [userId, setUserId]   = useState<number | null>(null);
-  const [notifs, setNotifs]   = useState<EcoNotification[]>([]);
-  const [unread, setUnread]   = useState(0);
-  const [open, setOpen]       = useState(false);
+  const [userId, setUserId] = useState<number | null>(null);
+  const [notifs, setNotifs] = useState<EcoNotification[]>([]);
+  const [unread, setUnread] = useState(0);
+  const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
 
   // Load user once
   useEffect(() => {
-    AuthStorage.getUser().then((u) => { if (u?.id) setUserId(u.id); });
+    AuthStorage.getUser().then((u) => {
+      if (u?.id) setUserId(u.id);
+    });
   }, []);
 
   // Poll notifications every 30 seconds
@@ -66,7 +84,10 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
     }
   };
 
-  const handleFriendRespond = async (notif: EcoNotification, action: "accept" | "reject") => {
+  const handleFriendRespond = async (
+    notif: EcoNotification,
+    action: "accept" | "reject",
+  ) => {
     if (!userId) return;
     setActionLoading(notif.id);
     try {
@@ -76,7 +97,7 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
         action === "accept" ? "Friend Added! 🎉" : "Request Declined",
         action === "accept"
           ? `You and ${notif.sender_name} are now friends!`
-          : "The request has been declined."
+          : "The request has been declined.",
       );
     } catch (e: any) {
       Alert.alert("Error", e.message);
@@ -85,7 +106,10 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
     }
   };
 
-  const handleSquadRespond = async (notif: EcoNotification, action: "accept" | "reject") => {
+  const handleSquadRespond = async (
+    notif: EcoNotification,
+    action: "accept" | "reject",
+  ) => {
     if (!userId) return;
     setActionLoading(notif.id);
     try {
@@ -95,7 +119,7 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
         action === "accept" ? "Joined Squad! 🌿" : "Invite Declined",
         action === "accept"
           ? "You have successfully joined the squad!"
-          : "Squad invitation declined."
+          : "Squad invitation declined.",
       );
     } catch (e: any) {
       Alert.alert("Error", e.message);
@@ -107,12 +131,14 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
   const handleMarkRead = async (notif: EcoNotification) => {
     if (!userId || notif.status === "read") return;
     await EcoScanAPI.markNotificationRead(userId, notif.id);
-    setNotifs((prev) => prev.map((n) => n.id === notif.id ? { ...n, status: "read" } : n));
+    setNotifs((prev) =>
+      prev.map((n) => (n.id === notif.id ? { ...n, status: "read" } : n)),
+    );
     setUnread((c) => Math.max(0, c - 1));
   };
 
   const pendingNotifs = notifs.filter((n) => n.status === "unread");
-  const readNotifs    = notifs.filter((n) => n.status === "read");
+  const readNotifs = notifs.filter((n) => n.status === "read");
 
   return (
     <>
@@ -131,8 +157,16 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
         {rightAction ? (
           <View>{rightAction}</View>
         ) : (
-          <TouchableOpacity style={s.iconBtn} onPress={handleOpenPanel} activeOpacity={0.8}>
-            <Ionicons name="notifications" size={19} color={unread > 0 ? colors.gold : colors.textSecondary} />
+          <TouchableOpacity
+            style={s.iconBtn}
+            onPress={handleOpenPanel}
+            activeOpacity={0.8}
+          >
+            <Ionicons
+              name="notifications"
+              size={19}
+              color={unread > 0 ? colors.gold : colors.textSecondary}
+            />
             {unread > 0 && (
               <View style={s.badge}>
                 <Text style={s.badgeText}>{unread > 9 ? "9+" : unread}</Text>
@@ -143,7 +177,12 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
       </View>
 
       {/* ─── Notifications Modal ────────────────────────────────────── */}
-      <Modal visible={open} animationType="slide" transparent onRequestClose={() => setOpen(false)}>
+      <Modal
+        visible={open}
+        animationType="slide"
+        transparent
+        onRequestClose={() => setOpen(false)}
+      >
         <View style={s.overlay}>
           <View style={s.panel}>
             {/* Header */}
@@ -157,7 +196,10 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
                   </View>
                 )}
               </View>
-              <TouchableOpacity style={s.closeBtn} onPress={() => setOpen(false)}>
+              <TouchableOpacity
+                style={s.closeBtn}
+                onPress={() => setOpen(false)}
+              >
                 <Ionicons name="close" size={18} color={colors.textSecondary} />
               </TouchableOpacity>
             </View>
@@ -168,12 +210,21 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
               </View>
             ) : notifs.length === 0 ? (
               <View style={s.emptyBox}>
-                <Ionicons name="notifications-off-outline" size={38} color={colors.textMuted} />
+                <Ionicons
+                  name="notifications-off-outline"
+                  size={38}
+                  color={colors.textMuted}
+                />
                 <Text style={s.emptyText}>No notifications yet</Text>
-                <Text style={s.emptySubText}>Add friends to start seeing activity here</Text>
+                <Text style={s.emptySubText}>
+                  Add friends to start seeing activity here
+                </Text>
               </View>
             ) : (
-              <ScrollView style={s.notifScroll} showsVerticalScrollIndicator={false}>
+              <ScrollView
+                style={s.notifScroll}
+                showsVerticalScrollIndicator={false}
+              >
                 {pendingNotifs.length > 0 && (
                   <>
                     <Text style={s.groupLabel}>⚡ New</Text>
@@ -191,7 +242,9 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
                 )}
                 {readNotifs.length > 0 && (
                   <>
-                    <Text style={[s.groupLabel, { color: colors.textMuted }]}>Earlier</Text>
+                    <Text style={[s.groupLabel, { color: colors.textMuted }]}>
+                      Earlier
+                    </Text>
                     {readNotifs.slice(0, 10).map((notif) => (
                       <NotifCard
                         key={notif.id}
@@ -224,8 +277,8 @@ function NotifCard({
   notif: EcoNotification;
   actionLoading: number | null;
   onFriendRespond: (n: EcoNotification, a: "accept" | "reject") => void;
-  onSquadRespond:  (n: EcoNotification, a: "accept" | "reject") => void;
-  onMarkRead:      (n: EcoNotification) => void;
+  onSquadRespond: (n: EcoNotification, a: "accept" | "reject") => void;
+  onMarkRead: (n: EcoNotification) => void;
 }) {
   const isUnread = notif.status === "unread";
   const meta = TYPE_ICON[notif.type] || TYPE_ICON.friend_request;
@@ -245,24 +298,38 @@ function NotifCard({
       </View>
       <View style={nc.body}>
         <Text style={nc.message}>{notif.message}</Text>
-        <Text style={nc.time}>{new Date(notif.created_at).toLocaleDateString()}</Text>
+        <Text style={nc.time}>
+          {new Date(notif.created_at).toLocaleDateString()}
+        </Text>
 
         {needsAction && isLoading && (
-          <ActivityIndicator color={colors.gold} size="small" style={{ marginTop: 8 }} />
+          <ActivityIndicator
+            color={colors.gold}
+            size="small"
+            style={{ marginTop: 8 }}
+          />
         )}
 
         {needsAction && !isLoading && (
           <View style={nc.actionsRow}>
             <TouchableOpacity
               style={nc.acceptBtn}
-              onPress={() => isFriendReq ? onFriendRespond(notif, "accept") : onSquadRespond(notif, "accept")}
+              onPress={() =>
+                isFriendReq
+                  ? onFriendRespond(notif, "accept")
+                  : onSquadRespond(notif, "accept")
+              }
             >
               <Ionicons name="checkmark" size={13} color={colors.bgPrimary} />
               <Text style={nc.acceptText}>Accept</Text>
             </TouchableOpacity>
             <TouchableOpacity
               style={nc.rejectBtn}
-              onPress={() => isFriendReq ? onFriendRespond(notif, "reject") : onSquadRespond(notif, "reject")}
+              onPress={() =>
+                isFriendReq
+                  ? onFriendRespond(notif, "reject")
+                  : onSquadRespond(notif, "reject")
+              }
             >
               <Ionicons name="close" size={13} color="#d9534f" />
               <Text style={nc.rejectText}>Decline</Text>
