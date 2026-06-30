@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   View,
   Text,
+  Image,
   StyleSheet,
   TouchableOpacity,
   Modal,
@@ -148,9 +149,10 @@ export default function TopNav({ rightAction }: TopNavProps = {}) {
           onPress={() => router.push("/" as any)}
           activeOpacity={0.8}
         >
-          <View style={s.logoWrap}>
-            <Ionicons name="leaf" size={16} color={colors.bgPrimary} />
-          </View>
+          <Image
+            source={require("@/assets/images/ecoscan-logo.png")}
+            style={s.logoWrap}
+          />
           <Text style={s.brandText}>EcoScan</Text>
         </TouchableOpacity>
 
@@ -349,22 +351,17 @@ const s = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
     paddingHorizontal: 20,
-    paddingVertical: 14,
+    paddingVertical: 8,
   },
   brand: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 4,
   },
   logoWrap: {
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: colors.sage,
-    alignItems: "center",
-    justifyContent: "center",
-    borderWidth: 1.5,
-    borderColor: colors.sageLight,
   },
   brandText: {
     fontSize: 17,

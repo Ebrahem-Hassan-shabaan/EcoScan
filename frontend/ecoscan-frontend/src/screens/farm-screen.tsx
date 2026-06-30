@@ -565,7 +565,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
             <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <Text style={s.headerTitle} numberOfLines={1}>
-            {isReadOnly ? `${viewUserName}'s Farm` : "🌿 Virtual Farm"}
+            {isReadOnly ? `${viewUserName}'s Farm` : "Virtual Farm"}
           </Text>
           {!isReadOnly ? (
             <View style={s.coinPill}>
@@ -706,7 +706,7 @@ export default function FarmScreen({ viewUserId, viewUserName }: FarmScreenProps
                 return (
                   <TouchableOpacity
                     key={`tree-${idx}`}
-                    style={[s.treeAbsolute, { left: cx - TREE_W / 2, top: cy - TREE_H, width: TREE_W, height: TREE_H }]}
+                    style={[s.treeAbsolute, { left: cx - TREE_W / 2, top: cy - TREE_H + TREE_H * 0.06, width: TREE_W, height: TREE_H }]}
                     onPress={() => handleTreePress(cell.tree!)}
                     activeOpacity={0.75}
                   >
@@ -1054,7 +1054,7 @@ const s = StyleSheet.create({
     flexDirection: "row",
     backgroundColor: colors.bgCard,
     marginHorizontal: 20,
-    marginTop: 14,
+    marginTop: 24,
     borderRadius: 16,
     paddingVertical: 14,
     borderWidth: 1,

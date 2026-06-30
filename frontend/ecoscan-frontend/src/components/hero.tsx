@@ -112,7 +112,7 @@ export default function Hero() {
 
   return (
     <ImageBackground
-      source={{ uri: "https://images.unsplash.com/photo-1542838132-92c53300491e?w=900&q=80" }}
+      source={require("@/assets/images/hero-background.jpg")}
       style={styles.bg}
       imageStyle={styles.image}
     >
@@ -190,6 +190,7 @@ export default function Hero() {
 const styles = StyleSheet.create({
   bg: {
     width: "100%",
+    height: 260,
   },
   image: {
     resizeMode: "cover",

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   View,
   Text,
@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
   Alert,
   Platform,
+  Animated,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -247,6 +248,27 @@ export default function ProfileScreen() {
     }
   };
 
+  // ─── Fire ring rotation animation ───────────────────────────────────────────
+  const rotate1 = useRef(new Animated.Value(0)).current;
+  const rotate2 = useRef(new Animated.Value(0)).current;
+  const rotate3 = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const s = farmState?.streak ?? 0;
+    if (s <= 0) return;
+    const spin1 = Animated.loop(Animated.timing(rotate1, { toValue: 1, duration: 4000, useNativeDriver: true }));
+    const spin2 = Animated.loop(Animated.timing(rotate2, { toValue: 1, duration: 3000, useNativeDriver: true }));
+    const spin3 = Animated.loop(Animated.timing(rotate3, { toValue: 1, duration: 5000, useNativeDriver: true }));
+    spin1.start();
+    spin2.start();
+    spin3.start();
+    return () => { spin1.stop(); spin2.stop(); spin3.stop(); };
+  }, [farmState?.streak]);
+
+  const rot1 = rotate1.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+  const rot2 = rotate2.interpolate({ inputRange: [0, 1], outputRange: ["360deg", "0deg"] });
+  const rot3 = rotate3.interpolate({ inputRange: [0, 1], outputRange: ["0deg", "360deg"] });
+
   if (!fontsLoaded || loading)
     return (
       <View style={s.loadingContainer}>
@@ -258,6 +280,9 @@ export default function ProfileScreen() {
   const ecoCoins = farmState?.eco_coins || 0;
   const streak = farmState?.streak || 0;
   const tier = farmState?.tier || "Carbon Heavy";
+
+  const hasStreak = (farmState?.streak ?? 0) > 0;
+
   const badges = getBadges(farmState);
   const earned = badges.filter((b) => b.unlocked);
   const latest3 = earned.slice(-3).reverse();
@@ -305,16 +330,25 @@ export default function ProfileScreen() {
             <Ionicons name="arrow-back" size={22} color={colors.textPrimary} />
           </TouchableOpacity>
           <Text style={s.headerTitle}>Profile</Text>
-          <TouchableOpacity style={s.logoutBtn} onPress={handleLogout}>
-            <Ionicons name="log-out-outline" size={18} color={colors.tierC} />
-          </TouchableOpacity>
         </View>
 
         {/* Avatar + Name */}
         <View style={s.avatarSection}>
           <View style={s.avatarRing}>
-            <View style={s.avatar}>
-              <Text style={s.avatarLetter}>
+            {hasStreak && (
+              <>
+                <Animated.View style={[s.fireGlow1, { transform: [{ rotate: rot1 }] }]} />
+                <Animated.View style={[s.fireGlow2, { transform: [{ rotate: rot2 }] }]} />
+                <Animated.View style={[s.fireGlow3, { transform: [{ rotate: rot3 }] }]} />
+              </>
+            )}
+            <View style={[s.avatar, hasStreak && s.avatarStreak]}>
+              <Text
+                style={[
+                  s.avatarLetter,
+                  hasStreak && s.avatarLetterStreak,
+                ]}
+              >
                 {user?.name?.charAt(0)?.toUpperCase() ?? "B"}
               </Text>
             </View>
@@ -670,12 +704,14 @@ const s = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
+    justifyContent: "center",
     paddingHorizontal: 20,
     marginTop: 10,
     marginBottom: 8,
   },
   backBtn: {
+    position: "absolute",
+    left: 20,
     padding: 8,
     backgroundColor: colors.bgCard,
     borderRadius: 20,
@@ -687,14 +723,6 @@ const s = StyleSheet.create({
     fontSize: 18,
     color: colors.textPrimary,
   },
-  logoutBtn: {
-    padding: 8,
-    backgroundColor: "rgba(217,118,74,0.10)",
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.tierC,
-  },
-
   avatarSection: {
     alignItems: "center",
     paddingVertical: 24,
@@ -711,10 +739,67 @@ const s = StyleSheet.create({
     borderWidth: 3,
     borderColor: colors.gold,
   },
+  avatarStreak: {
+    borderColor: "#ff6b35",
+  },
+  flameIconWrap: {
+    position: "absolute",
+    top: -8,
+    right: -8,
+    backgroundColor: "rgba(255,107,53,0.15)",
+    borderRadius: 14,
+    width: 28,
+    height: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    zIndex: 5,
+  },
   avatarLetter: {
     fontFamily: "PlayfairDisplay_700Bold",
     fontSize: 38,
     color: colors.bgPrimary,
+  },
+  avatarLetterStreak: {
+    color: "#fff",
+  },
+  fireGlow1: {
+    position: "absolute",
+    top: -5,
+    left: -5,
+    width: 98,
+    height: 98,
+    borderRadius: 49,
+    borderWidth: 2.5,
+    borderColor: "#e63946",
+    borderStyle: "dashed",
+    backgroundColor: "transparent",
+    zIndex: 0,
+  },
+  fireGlow2: {
+    position: "absolute",
+    top: -3,
+    left: -3,
+    width: 94,
+    height: 94,
+    borderRadius: 47,
+    borderWidth: 2.5,
+    borderColor: "#ff6b35",
+    borderStyle: "dashed",
+    backgroundColor: "transparent",
+    zIndex: 0,
+  },
+  fireGlow3: {
+    position: "absolute",
+    top: -1,
+    left: -1,
+    width: 90,
+    height: 90,
+    borderRadius: 45,
+    borderWidth: 2.5,
+    borderColor: "#ffb703",
+    borderStyle: "dashed",
+    backgroundColor: "transparent",
+    zIndex: 0,
   },
   coinBubble: {
     position: "absolute",

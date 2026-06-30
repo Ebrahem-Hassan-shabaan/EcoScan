@@ -36,7 +36,7 @@ router.get('/state', async (req, res) => {
     const stageDurationMs = stageDurationDays * 24 * 60 * 60 * 1000;
 
     // Fetch planted trees from database
-    let trees = await all('SELECT * FROM planted_trees WHERE user_id = ? ORDER BY planted_at DESC', [userId]);
+    let trees = await all('SELECT * FROM planted_trees WHERE user_id = ? ORDER BY planted_at ASC', [userId]);
 
     trees = trees.map(tree => {
        const plantedDate = new Date(tree.planted_at).getTime();
